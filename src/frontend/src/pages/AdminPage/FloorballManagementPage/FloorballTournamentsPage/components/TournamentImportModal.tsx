@@ -449,10 +449,7 @@ export const TournamentImportModal = ({ onClose, onImported }: TournamentImportM
             </label>
             <p className="import-modal__field-hint import-modal__field-hint--checkbox">
               {hasPlayoffStage
-                ? t(
-                    'floorball.tournaments.import.hasPlayoffStageHintOn',
-                    'Standard bracket rules apply: 2/4/8 teams must qualify for the playoffs (teamsAdvancingPerGroup × group count).'
-                  )
+                ? t('tournamentFormat.playoffs.sizeHint')
                 : t(
                     'floorball.tournaments.import.hasPlayoffStageHintOff',
                     'Group-stage-only tournament: any number of teams per group is fine and the playoff schedule (if any) will be ignored.'

@@ -18,7 +18,13 @@ using Microsoft.Extensions.Logging;
 
 namespace Application.Features.Football.Matches.Handlers;
 
-public class CompleteFootballMatchHandler : IRequestHandler<CompleteFootballMatchCommand, Result<FootballMatchDto>>
+/// <summary>
+/// Handler for completing a football match, either at the end of live play or by entering only
+/// the final result. Both paths share the statistics and playoff updates.
+/// </summary>
+public class CompleteFootballMatchHandler :
+    IRequestHandler<CompleteFootballMatchCommand, Result<FootballMatchDto>>,
+    IRequestHandler<EnterFootballMatchFinalResultCommand, Result<FootballMatchDto>>
 {
     private readonly IFootballMatchRepository _matchRepository;
     private readonly IFootballStatisticsRepository _statisticsRepository;
@@ -49,19 +55,32 @@ public class CompleteFootballMatchHandler : IRequestHandler<CompleteFootballMatc
         _logger = logger;
     }
 
-    public async Task<Result<FootballMatchDto>> Handle(CompleteFootballMatchCommand request, CancellationToken cancellationToken)
+    public Task<Result<FootballMatchDto>> Handle(CompleteFootballMatchCommand request, CancellationToken cancellationToken)
+    {
+        return CompleteAsync(request.Id, match => match.Complete(), cancellationToken);
+    }
+
+    public Task<Result<FootballMatchDto>> Handle(EnterFootballMatchFinalResultCommand request, CancellationToken cancellationToken)
+    {
+        return CompleteAsync(
+            request.Id,
+            match => match.EnterFinalResult(request.HomeGoals, request.AwayGoals, request.Decision),
+            cancellationToken);
+    }
+
+    private async Task<Result<FootballMatchDto>> CompleteAsync(Guid matchId, Action<FootballMatch> complete, CancellationToken cancellationToken)
     {
         try
         {
-            FootballMatch? match = await _matchRepository.GetByIdAsync(request.Id);
+            FootballMatch? match = await _matchRepository.GetByIdAsync(matchId);
             if (match == null)
             {
-                _logger.LogWarning("Match not found with ID: {MatchId}", request.Id);
-                return Result<FootballMatchDto>.Failure($"Match with ID {request.Id} not found.");
+                _logger.LogWarning("Match not found with ID: {MatchId}", matchId);
+                return Result<FootballMatchDto>.NotFound("FootballMatch", matchId);
             }
 
-            _logger.LogInformation("Completing football match: {MatchId}", request.Id);
-            match.Complete();
+            _logger.LogInformation("Completing football match: {MatchId}", matchId);
+            complete(match);
 
             await UpdateFinalTeamSeasonStatistics(match, cancellationToken);
             await UpdatePlayerGamesPlayed(match, cancellationToken);
@@ -75,12 +94,12 @@ public class CompleteFootballMatchHandler : IRequestHandler<CompleteFootballMatc
 
             try
             {
-                _logger.LogInformation("Destroying timer for completed match: {MatchId}", request.Id);
-                await _timerService.DestroyTimerAsync(request.Id);
+                _logger.LogInformation("Destroying timer for completed match: {MatchId}", matchId);
+                await _timerService.DestroyTimerAsync(matchId);
             }
             catch (Exception timerEx)
             {
-                _logger.LogWarning(timerEx, "Failed to destroy timer for completed match: {MatchId}. This is non-critical.", request.Id);
+                _logger.LogWarning(timerEx, "Failed to destroy timer for completed match: {MatchId}. This is non-critical.", matchId);
             }
 
             await _notificationSenderService.SendNotificationAsync(
@@ -88,7 +107,7 @@ public class CompleteFootballMatchHandler : IRequestHandler<CompleteFootballMatc
                 new MatchNotificationPayload(match.Id));
 
             FootballMatchDto matchDto = FootballMatchMapper.ToDto(match);
-            _logger.LogInformation("Successfully completed football match: {MatchId}", request.Id);
+            _logger.LogInformation("Successfully completed football match: {MatchId}", matchId);
 
             return Result<FootballMatchDto>.Success(matchDto);
         }
@@ -98,12 +117,12 @@ public class CompleteFootballMatchHandler : IRequestHandler<CompleteFootballMatc
         }
         catch (InvalidOperationException ex)
         {
-            _logger.LogError(ex, "Error occurred while completing football match: {MatchId}", request.Id);
+            _logger.LogError(ex, "Error occurred while completing football match: {MatchId}", matchId);
             return Result<FootballMatchDto>.Failure(ex.Message);
         }
         catch (ArgumentException ex)
         {
-            _logger.LogError(ex, "Error occurred while completing football match: {MatchId}", request.Id);
+            _logger.LogError(ex, "Error occurred while completing football match: {MatchId}", matchId);
             return Result<FootballMatchDto>.Failure(ex.Message);
         }
     }

@@ -91,6 +91,15 @@ Types of penalties that can be assigned during a floorball match. The penalty le
 ### MatchDecision
 The phase of play that decided a match: `Regulation`, `Overtime` or `Shootout`. Floorball and football set it with `SetDecidedIn`, which only works on a match in progress. The call sets the overtime and shootout flags and moves the deciding goal to the matching period, so the match must be level without its last goal. A match with events in overtime periods cannot go back to `Regulation`. Hockey stores the same fact as `ResultType`.
 
+### Result-only match
+A match whose final score was entered without events (`IsResultOnly`), through `EnterFinalResult` on `FloorballMatch`, `FootballMatch` and `HockeyMatch`. The match does not need to be started, and no players, goalies or officials are needed. It is finished at once. The regular periods stay 0–0; an overtime or shootout decision adds that period with the deciding goal. A match with goal events cannot get a result this way, and goals cannot be recorded on a result-only match. Reopening it resets the score to 0–0.
+
+### Match start requirements
+What a tournament match needs before it can start: `RequireOfficialsToStart` and `RequireLineupToStart` on each sport's tournament (goalies in floorball and hockey, the lineup in football). Both default to true and can change while the tournament runs (`SetMatchStartRequirements`). The match reads them through `RequiresOfficialsToStart` / `RequiresLineupToStart`; season matches always require both. Hockey has no backend start checks, so there the flags only steer the admin UI.
+
+### Playoff bracket, bye and placement game
+Floorball, football and hockey tournaments generate a single-elimination bracket for 2–8 qualifiers from any number of groups. Qualifiers are seeded across groups (A1, B1, A2, B2, …) and placed 1v8, 4v5, 2v7, 3v6. When there are fewer teams than bracket places, the top seeds get a bye straight into the next round, so a round can have gaps in its match order. A third-place (bronze) match is added only when both semifinals are played. A placement game (`PlayoffRound = PlacementGame`, with `PlacementPosition` and an optional `PlayoffLabel`) decides a placing outside the championship bracket; admins add it, and any other playoff match, by hand. `IsChampionshipBracketMatch` is true for bracket rounds and false for placement games, which can be reopened and deleted like group matches. Playoff matches never count towards the group or season standings.
+
 ### Missed penalty
 A penalty shot or penalty kick that did not go in: `FloorballMissedPenalty`, `FootballMissedPenalty` and `HockeyMissedPenaltyShot`. It records the shooter, the period and the time. It does not change the score, the shots or the saves.
 

@@ -13,6 +13,7 @@ import './TournamentLifecycleBar.scss';
 export type LifecycleAction =
   | 'startGroupStage'
   | 'startPlayoffStage'
+  | 'startPlayoffsWithoutBracket'
   | 'complete'
   | 'cancel';
 
@@ -47,7 +48,9 @@ interface ActionEligibility {
   readonly prerequisites: ReadonlyArray<LifecyclePrerequisite>;
 }
 
-const SUPPORTED_PLAYOFF_SIZES: ReadonlyArray<number> = [2, 4, 8];
+/** The bracket generator handles 2–8 qualifiers; missing places are byes for the top seeds. */
+const MIN_PLAYOFF_SIZE: number = 2;
+const MAX_PLAYOFF_SIZE: number = 8;
 
 const getStatusLabel = (
   status: string,
@@ -191,9 +194,13 @@ export const TournamentLifecycleBar = ({
     [matches]
   );
 
-  const playoffSize: number = teamsAdvancingPerGroup * groupCount;
+  // A group smaller than the advancing count sends all of its teams.
+  const playoffSize: number = (tournament.groups ?? []).reduce(
+    (sum, group) => sum + Math.min(teamsAdvancingPerGroup, group.teams?.length ?? 0),
+    0
+  );
   const playoffSizeSupported: boolean =
-    SUPPORTED_PLAYOFF_SIZES.includes(playoffSize);
+    groupCount > 0 && playoffSize >= MIN_PLAYOFF_SIZE && playoffSize <= MAX_PLAYOFF_SIZE;
 
   const startGroupStageEligibility: ActionEligibility = useMemo<ActionEligibility>(() => {
     const visible: boolean = status === 'Draft';
@@ -257,11 +264,7 @@ export const TournamentLifecycleBar = ({
         met: hasPlayoffStage,
       },
       {
-        label: t(
-          'floorball.tournaments.lifecycle.prereq.supportedPlayoffSize',
-          'Pudotuspelikaavion koko on tuettu (2, 4 tai 8 joukkuetta). Nyt: {{size}}.',
-          { size: playoffSize }
-        ),
+        label: t('tournamentFormat.playoffs.sizeHint'),
         met: playoffSizeSupported,
       },
       {
@@ -282,11 +285,7 @@ export const TournamentLifecycleBar = ({
         'Ladataan otteluiden tila...'
       );
     } else if (!playoffSizeSupported) {
-      disabledReason = t(
-        'floorball.tournaments.lifecycle.disabled.unsupportedPlayoffSize',
-        'Pudotuspelikaavion koko ei ole tuettu ({{size}}). Säädä lohkoja tai jatkajia per lohko niin, että summa on 2, 4 tai 8.',
-        { size: playoffSize }
-      );
+      disabledReason = t('tournamentFormat.playoffs.sizeHint');
     } else if (!groupStageHasMatches) {
       disabledReason = t(
         'floorball.tournaments.lifecycle.disabled.noGroupStageMatches',
@@ -317,7 +316,6 @@ export const TournamentLifecycleBar = ({
     hasPlayoffStage,
     totalGroupStageMatches,
     completedGroupStageMatches,
-    playoffSize,
     playoffSizeSupported,
     matchesLoading,
     t,
@@ -404,6 +402,8 @@ export const TournamentLifecycleBar = ({
       prerequisites: [],
     };
   }, [status, t]);
+
+  const canStartWithoutBracket: boolean = status === 'GroupStage' && hasPlayoffStage;
 
   const primaryAction: LifecycleAction | null = useMemo<LifecycleAction | null>(() => {
     if (startGroupStageEligibility.visible) return 'startGroupStage';
@@ -502,6 +502,14 @@ export const TournamentLifecycleBar = ({
           variant: 'default',
           prerequisites: startPlayoffEligibility.prerequisites,
         };
+      case 'startPlayoffsWithoutBracket':
+        return {
+          title: t('tournamentFormat.playoffs.startWithoutGenerating'),
+          description: t('tournamentFormat.playoffs.startWithoutGeneratingHint'),
+          confirmLabel: t('tournamentFormat.playoffs.startWithoutGenerating'),
+          variant: 'default',
+          prerequisites: [],
+        };
       case 'complete':
         return {
           title: t(
@@ -575,7 +583,7 @@ export const TournamentLifecycleBar = ({
           <div className="tlb-actions-primary">{renderPrimaryButton()}</div>
 
           <div className="tlb-actions-secondary" ref={moreRef}>
-            {(cancelEligibility.visible || onMoreAction) && (
+            {(cancelEligibility.visible || onMoreAction || canStartWithoutBracket) && (
               <>
                 <button
                   type="button"
@@ -602,6 +610,21 @@ export const TournamentLifecycleBar = ({
                 </button>
                 {moreOpen && (
                   <div className="tlb-more-menu" role="menu">
+                    {canStartWithoutBracket && (
+                      <button
+                        type="button"
+                        className="tlb-more-item"
+                        onClick={(): void => {
+                          setMoreOpen(false);
+                          setActiveAction('startPlayoffsWithoutBracket');
+                        }}
+                        title={t('tournamentFormat.playoffs.startWithoutGeneratingHint')}
+                        role="menuitem"
+                      >
+                        <i className="fas fa-hand-pointer" aria-hidden="true"></i>
+                        <span>{t('tournamentFormat.playoffs.startWithoutGenerating')}</span>
+                      </button>
+                    )}
                     {cancelEligibility.visible && (
                       <button
                         type="button"

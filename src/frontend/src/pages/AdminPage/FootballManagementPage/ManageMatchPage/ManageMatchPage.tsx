@@ -25,6 +25,8 @@ import OfficialsSelectorSection from '../../../../components/match/OfficialsSele
 import ScorekeepersSection from '../../../../components/match/ScorekeepersSection';
 import MatchConfirmationDialogs from './components/MatchConfirmationDialogs';
 import MatchDecisionDialog from '../../../../components/match/MatchDecisionDialog';
+import FinalResultDialog from '../../../../components/match/FinalResultDialog';
+import { tournamentFormatService, type MatchFinalResultRequest } from '../../../../api/common/tournamentFormatService';
 import MissedPenaltyDialog, { type MissedPenaltyPayload } from '../../../../components/match/MissedPenaltyDialog';
 import { formatPlayerOptionLabel, sortPlayersForSelect } from './components/eventFormHelpers';
 import ErrorPopup from '../../../../components/ErrorPopup/ErrorPopup';
@@ -81,6 +83,7 @@ const ManageMatchPageContent = ({ match, setMatch, onClose, mode }: ManageMatchP
   const [shouldStartTimer, setShouldStartTimer] = useState(false);
   const [missedPenaltyTeamId, setMissedPenaltyTeamId] = useState<string | null>(null);
   const [showDecisionDialog, setShowDecisionDialog] = useState(false);
+  const [showFinalResultDialog, setShowFinalResultDialog] = useState<boolean>(false);
   const [extraTimeLoading, setExtraTimeLoading] = useState(false);
   const [penaltyShootoutLoading, setPenaltyShootoutLoading] = useState(false);
 
@@ -229,9 +232,15 @@ const ManageMatchPageContent = ({ match, setMatch, onClose, mode }: ManageMatchP
     !groupsToDelete &&
     !periodManagement.showEndPeriodConfirmation;
 
-  const lineupReady = areBothLineupsReady(homeLineup, awayLineup, matchRules);
+  // Tournaments can turn off the lineup and official requirements (result-only tournaments).
+  const requiresLineup: boolean = matchData.currentMatch.requiresLineupToStart ?? true;
+  const requiresOfficials: boolean = matchData.currentMatch.requiresOfficialsToStart ?? matchRules.requireOfficialsToStart;
+  const lineupReady = !requiresLineup || areBothLineupsReady(homeLineup, awayLineup, matchRules);
   const hasOfficials = selectedOfficials.some((id) => id.trim().length > 0);
-  const officialsBlocking = matchRules.requireOfficialsToStart && !hasOfficials;
+  const officialsBlocking = requiresOfficials && !hasOfficials;
+  const canEnterFinalResult: boolean = Boolean(matchData.currentMatch.homeTeamId && matchData.currentMatch.awayTeamId)
+    && ['Scheduled', 'InProgress', 'Postponed'].includes(matchData.currentMatch.status)
+    && (matchData.currentMatch.goalEvents?.length ?? 0) === 0;
   const isStartMatchDisabled =
     !matchData.currentMatch.homeTeamId ||
     !matchData.currentMatch.awayTeamId ||
@@ -643,6 +652,13 @@ const ManageMatchPageContent = ({ match, setMatch, onClose, mode }: ManageMatchP
     await matchEvents.loadMatchEvents();
   }, [missedPenaltyTeamId, match.id, matchEvents]);
 
+  const handleEnterFinalResult = useCallback(async (result: MatchFinalResultRequest): Promise<void> => {
+    const updated: FootballMatchDto = await tournamentFormatService.enterFinalResult<FootballMatchDto>('football', match.id, result);
+    matchData.setCurrentMatch(updated);
+    setMatch(updated);
+    await matchEvents.loadMatchEvents();
+  }, [match.id, matchData, matchEvents, setMatch]);
+
   const handleChangeDecision = useCallback(async (decision: MatchDecision): Promise<void> => {
     const response = await footballMatchService.setDecidedIn(match.id, decision);
     matchData.setCurrentMatch(response.data);
@@ -759,6 +775,23 @@ const ManageMatchPageContent = ({ match, setMatch, onClose, mode }: ManageMatchP
       />
 
       <ErrorPopup message={matchData.error} />
+
+      {(canEnterFinalResult || matchData.currentMatch.isResultOnly) && (
+        <div className="manage-match-final-result">
+          {matchData.currentMatch.isResultOnly && (
+            <span className="manage-match-final-result__badge">{t('tournamentFormat.finalResult.resultOnlyBadge')}</span>
+          )}
+          {canEnterFinalResult && (
+            <button
+              type="button"
+              className="manage-match-final-result__button"
+              onClick={() => setShowFinalResultDialog(true)}
+            >
+              {t('tournamentFormat.finalResult.action')}
+            </button>
+          )}
+        </div>
+      )}
 
       <RevertToScheduledDialog
         isOpen={showRevertConfirmation}
@@ -1001,6 +1034,18 @@ const ManageMatchPageContent = ({ match, setMatch, onClose, mode }: ManageMatchP
             : timerContext.elapsedTimeSeconds}
           onSubmit={handleRecordMissedPenalty}
           onClose={() => setMissedPenaltyTeamId(null)}
+        />
+      )}
+
+      {showFinalResultDialog && (
+        <FinalResultDialog
+          homeTeamName={matchData.homeTeam?.name ?? matchData.currentMatch.homeTeamName ?? ''}
+          awayTeamName={matchData.awayTeam?.name ?? matchData.currentMatch.awayTeamName ?? ''}
+          allowOvertime={matchRules.allowExtraTime}
+          allowShootout={matchRules.allowPenaltyShootout}
+          isPlayoff={matchData.currentMatch.playoffRound != null}
+          onSubmit={handleEnterFinalResult}
+          onClose={() => setShowFinalResultDialog(false)}
         />
       )}
 

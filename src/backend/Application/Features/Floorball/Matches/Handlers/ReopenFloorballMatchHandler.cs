@@ -60,7 +60,8 @@ public class ReopenFloorballMatchHandler : IRequestHandler<ReopenFloorballMatchC
                 return Result<FloorballMatchDto>.Failure($"Match with ID {request.Id} not found.");
             }
 
-            if (match.PlayoffRound.HasValue)
+            // Placement games feed no other match, so they can be reopened like group matches.
+            if (match.IsChampionshipBracketMatch)
             {
                 _logger.LogWarning("Refusing to reopen playoff match {MatchId} (round={Round}). Playoff propagation rollback is not supported.", request.Id, match.PlayoffRound);
                 return Result<FloorballMatchDto>.Failure("Playoff matches cannot be reopened automatically. Please contact an administrator if a playoff result was recorded by mistake.");

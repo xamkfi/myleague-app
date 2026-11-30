@@ -60,6 +60,15 @@ namespace Application.Features.Floorball.Matches.DTOs
     /// <param name="RefereeDetails">Referees with display names (Id = referee ID). Names are empty when persons were not loaded.</param>
     /// <param name="Scorekeepers">Optional scorekeepers (toimitsijat) with display names (Id = person ID).</param>
     /// <param name="MissedPenaltyEvents">Missed penalty shots, in play or in the shootout.</param>
+    /// <param name="PlayoffRound">Playoff round (QuarterFinal, SemiFinal, ThirdPlaceMatch, Final, PlacementGame); null for other matches.</param>
+    /// <param name="PlayoffMatchOrder">Position of the match within its playoff round.</param>
+    /// <param name="NextMatchId">Match the winner advances to.</param>
+    /// <param name="NextMatchSlot">Slot (Home or Away) the winner takes in the next match.</param>
+    /// <param name="PlacementPosition">Placing a placement game decides.</param>
+    /// <param name="PlayoffLabel">Optional label of a playoff or placement match.</param>
+    /// <param name="IsResultOnly">Whether only the final result was entered, without events.</param>
+    /// <param name="RequiresOfficialsToStart">Whether the match needs an official before it can start.</param>
+    /// <param name="RequiresLineupToStart">Whether the match needs both active goalies before it can start.</param>
     public record FloorballMatchDto(
         Guid Id,
         Guid CompetitionId,
@@ -92,5 +101,14 @@ namespace Application.Features.Floorball.Matches.DTOs
         FloorballCompetitionType CompetitionType = FloorballCompetitionType.Season,
         IReadOnlyCollection<MatchPersonDto>? RefereeDetails = null,
         IReadOnlyCollection<MatchPersonDto>? Scorekeepers = null,
-        IReadOnlyCollection<FloorballMissedPenaltyEventDto>? MissedPenaltyEvents = null);
+        IReadOnlyCollection<FloorballMissedPenaltyEventDto>? MissedPenaltyEvents = null,
+        string? PlayoffRound = null,
+        int? PlayoffMatchOrder = null,
+        Guid? NextMatchId = null,
+        string? NextMatchSlot = null,
+        int? PlacementPosition = null,
+        string? PlayoffLabel = null,
+        bool IsResultOnly = false,
+        bool RequiresOfficialsToStart = true,
+        bool RequiresLineupToStart = true);
 }

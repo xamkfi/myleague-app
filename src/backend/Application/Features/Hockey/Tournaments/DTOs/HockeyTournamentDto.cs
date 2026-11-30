@@ -39,4 +39,6 @@ public record HockeyTournamentDto(
     IReadOnlyCollection<HockeyPlayoffSeriesDto> PlayoffSeries,
     HockeyTournamentRulesDto TournamentRules,
     IReadOnlyCollection<HockeyPlayoffScheduleSlotDto> PlayoffSchedule,
-    string? LogoUrl);
+    string? LogoUrl,
+    bool RequireOfficialsToStart = true,
+    bool RequireLineupToStart = true);

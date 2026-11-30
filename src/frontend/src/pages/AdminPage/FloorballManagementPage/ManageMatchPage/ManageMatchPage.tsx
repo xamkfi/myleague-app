@@ -28,6 +28,8 @@ import OfficialsSelectorSection from '../../../../components/match/OfficialsSele
 import ScorekeepersSection from '../../../../components/match/ScorekeepersSection';
 import MatchConfirmationDialogs from './components/MatchConfirmationDialogs';
 import MatchDecisionDialog from '../../../../components/match/MatchDecisionDialog';
+import FinalResultDialog from '../../../../components/match/FinalResultDialog';
+import { tournamentFormatService, type MatchFinalResultRequest } from '../../../../api/common/tournamentFormatService';
 import MissedPenaltyDialog, { type MissedPenaltyPayload } from '../../../../components/match/MissedPenaltyDialog';
 import BulkSaveDialog, { type BulkSavePayload } from '../../../../components/match/BulkSaveDialog';
 import { formatPlayerOptionLabel, sortPlayersForSelect } from './components/eventFormHelpers';
@@ -108,6 +110,7 @@ const ManageMatchPageContent = ({ match, setMatch, onClose, mode }: ManageMatchP
   const [isLineupDialogOpen, setIsLineupDialogOpen] = useState<boolean>(false);
   const [missedPenaltyTeamId, setMissedPenaltyTeamId] = useState<string | null>(null);
   const [showDecisionDialog, setShowDecisionDialog] = useState<boolean>(false);
+  const [showFinalResultDialog, setShowFinalResultDialog] = useState<boolean>(false);
   // Bulk save dialog state. `null` means "closed"; an object means the dialog is open for the
   // captured side + goalie.
   const [bulkSaveTarget, setBulkSaveTarget] = useState<BulkSaveTarget | null>(null);
@@ -637,6 +640,13 @@ const ManageMatchPageContent = ({ match, setMatch, onClose, mode }: ManageMatchP
     await loadMatchEvents();
   }, [missedPenaltyTeamId, match.id, loadMatchEvents]);
 
+  const handleEnterFinalResult = useCallback(async (result: MatchFinalResultRequest): Promise<void> => {
+    const updated: FloorballMatchDto = await tournamentFormatService.enterFinalResult<FloorballMatchDto>('floorball', match.id, result);
+    setCurrentMatch(updated);
+    setMatch(updated);
+    await loadMatchEvents();
+  }, [match.id, setCurrentMatch, setMatch, loadMatchEvents]);
+
   const handleChangeDecision = useCallback(async (decision: MatchDecision): Promise<void> => {
     const response = await floorballMatchService.setDecidedIn(match.id, decision);
     setCurrentMatch(response.data);
@@ -722,12 +732,23 @@ const ManageMatchPageContent = ({ match, setMatch, onClose, mode }: ManageMatchP
     }
   }, [match.id, applyMatchUpdate, setError, reportError, t]);
 
-  const isStartMatchDisabled: boolean = !homeGoalieId || !awayGoalieId || !currentMatch.homeTeamId || !currentMatch.awayTeamId;
-  const startDisabledReason: string | undefined = !currentMatch.homeTeamId || !currentMatch.awayTeamId
+  // Tournaments can turn off the goalie and official requirements (result-only tournaments).
+  const requiresLineup: boolean = currentMatch.requiresLineupToStart ?? true;
+  const requiresOfficials: boolean = currentMatch.requiresOfficialsToStart ?? true;
+  const teamsMissing: boolean = !currentMatch.homeTeamId || !currentMatch.awayTeamId;
+  const goaliesMissing: boolean = requiresLineup && (!homeGoalieId || !awayGoalieId);
+  const officialsMissing: boolean = requiresOfficials && (currentMatch.officials?.length ?? 0) === 0;
+  const isStartMatchDisabled: boolean = teamsMissing || goaliesMissing || officialsMissing;
+  const startDisabledReason: string | undefined = teamsMissing
     ? t('floorball.matches.manage.startDisabled.assignTeams', 'Assign both teams before starting')
-    : (!homeGoalieId || !awayGoalieId)
+    : goaliesMissing
       ? t('floorball.matches.manage.startDisabled.selectGoalies', 'Select goalies to start')
-      : undefined;
+      : officialsMissing
+        ? t('tournamentFormat.startRequirements.missingOfficials')
+        : undefined;
+  const canEnterFinalResult: boolean = !teamsMissing
+    && ['Scheduled', 'InProgress', 'Postponed'].includes(currentMatch.status)
+    && (currentMatch.goalEvents?.length ?? 0) === 0;
 
   return (
     <>
@@ -747,6 +768,23 @@ const ManageMatchPageContent = ({ match, setMatch, onClose, mode }: ManageMatchP
       />
 
       <ErrorPopup message={matchData.error} />
+
+      {(canEnterFinalResult || currentMatch.isResultOnly) && (
+        <div className="manage-match-final-result">
+          {currentMatch.isResultOnly && (
+            <span className="manage-match-final-result__badge">{t('tournamentFormat.finalResult.resultOnlyBadge')}</span>
+          )}
+          {canEnterFinalResult && (
+            <button
+              type="button"
+              className="manage-match-final-result__button"
+              onClick={() => setShowFinalResultDialog(true)}
+            >
+              {t('tournamentFormat.finalResult.action')}
+            </button>
+          )}
+        </div>
+      )}
 
       <RevertToScheduledDialog
         isOpen={showRevertConfirmation}
@@ -954,6 +992,18 @@ const ManageMatchPageContent = ({ match, setMatch, onClose, mode }: ManageMatchP
           initialTimeInSeconds={timer.getCurrentElapsedSeconds()}
           onSubmit={handleRecordMissedPenalty}
           onClose={() => setMissedPenaltyTeamId(null)}
+        />
+      )}
+
+      {showFinalResultDialog && (
+        <FinalResultDialog
+          homeTeamName={matchData.homeTeam?.name ?? currentMatch.homeTeamName ?? ''}
+          awayTeamName={matchData.awayTeam?.name ?? currentMatch.awayTeamName ?? ''}
+          allowOvertime={currentMatch.matchRules?.allowOvertime ?? true}
+          allowShootout={currentMatch.matchRules?.allowShootout ?? true}
+          isPlayoff={currentMatch.playoffRound != null}
+          onSubmit={handleEnterFinalResult}
+          onClose={() => setShowFinalResultDialog(false)}
         />
       )}
 

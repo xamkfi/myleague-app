@@ -620,6 +620,7 @@ const CreateTournamentPage = () => {
                       max={8}
                       disabled={loading}
                     />
+                    <small className="tournament-size-hint">{t('tournamentFormat.playoffs.sizeHint')}</small>
                   </div>
 
                   <div className="toggle-container">

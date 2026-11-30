@@ -1,0 +1,42 @@
+@use '@variables' as *;
+
+.bulk-save-modal.playoff-match-form {
+  width: min(640px, 100%);
+}
+
+.playoff-match-form__grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+
+  @media (max-width: 560px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.playoff-match-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: $color-text-primary;
+
+  input,
+  select {
+    font-size: 14px;
+    font-weight: 400;
+    padding: 8px 10px;
+    border: 1px solid $color-neutral-medium-grey;
+    border-radius: 6px;
+  }
+
+  small {
+    font-weight: 400;
+    color: $color-neutral-dark-grey;
+  }
+}
+
+.playoff-match-form__field--wide {
+  grid-column: 1 / -1;
+}

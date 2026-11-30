@@ -62,6 +62,8 @@ import EditActiveRosterDialog from './components/EditActiveRosterDialog';
 import OfficialsSelectorSection from '../../../../components/match/OfficialsSelectorSection';
 import ScorekeepersSection from '../../../../components/match/ScorekeepersSection';
 import MatchDecisionDialog from '../../../../components/match/MatchDecisionDialog';
+import FinalResultDialog from '../../../../components/match/FinalResultDialog';
+import { tournamentFormatService, type MatchFinalResultRequest } from '../../../../api/common/tournamentFormatService';
 import MissedPenaltyDialog, { type MissedPenaltyPayload } from '../../../../components/match/MissedPenaltyDialog';
 import BulkSaveDialog, { type BulkSavePayload } from '../../../../components/match/BulkSaveDialog';
 import {
@@ -123,6 +125,7 @@ function ManageHockeyMatchContent({ match, setMatch, onClose, mode }: ManageHock
   const [goalFlags, setGoalFlags] = useState<HockeyGoalFlags>(NO_GOAL_FLAGS);
   const [missedPenaltySideId, setMissedPenaltySideId] = useState<string | null>(null);
   const [showDecisionDialog, setShowDecisionDialog] = useState(false);
+  const [showFinalResultDialog, setShowFinalResultDialog] = useState<boolean>(false);
   const [eventPeriodNumber, setEventPeriodNumber] = useState(1);
   const [eventTimeMinutes, setEventTimeMinutes] = useState(0);
   const [eventTimeSeconds, setEventTimeSeconds] = useState(0);
@@ -400,6 +403,13 @@ function ManageHockeyMatchContent({ match, setMatch, onClose, mode }: ManageHock
   const awayFormPlayers = toFormPlayers(away?.activePlayers ?? [], playerNames);
   const finished = isHockeyMatchFinished(match.status);
   const canRecord = isHockeyMatchLive(match.status);
+  // Tournaments can drop the goalie requirement, for example when they only record results.
+  const requiresGoalies: boolean = match.requiresLineupToStart !== false;
+  const canEnterFinalResult: boolean = !finished
+    && match.status !== 'Cancelled'
+    && Boolean(match.homeTeamId)
+    && Boolean(match.awayTeamId)
+    && match.events.every((eventItem) => eventItem.eventType.toLowerCase() !== 'goal');
   const homeTeamEntity = teams.find((item) => item.id === home?.teamId);
   const awayTeamEntity = teams.find((item) => item.id === away?.teamId);
   const homeGoalieId = home?.activeGoalieMatchPlayerId ?? home?.activePlayers.find((player) => player.isGoalie)?.id ?? '';
@@ -720,11 +730,11 @@ function ManageHockeyMatchContent({ match, setMatch, onClose, mode }: ManageHock
             getPeriodControlButtonText={periodManagement.getPeriodControlButtonText}
             getPeriodControlAction={periodManagement.getPeriodControlAction}
             keybindsEnabled={!eventForm && !isLineupDialogOpen && !missedPenaltySideId && !showDecisionDialog}
-            isStartMatchDisabled={!homeGoalieId || !awayGoalieId || !match.homeTeamId || !match.awayTeamId}
+            isStartMatchDisabled={(requiresGoalies && (!homeGoalieId || !awayGoalieId)) || !match.homeTeamId || !match.awayTeamId}
             startDisabledReason={
               !match.homeTeamId || !match.awayTeamId
                 ? t('hockey.matches.assignTeamsFirst', 'Assign both teams before starting')
-                : (!homeGoalieId || !awayGoalieId)
+                : (requiresGoalies && (!homeGoalieId || !awayGoalieId))
                   ? t('hockey.matches.selectGoalies', 'Select goalies to start')
                   : undefined
             }
@@ -734,6 +744,25 @@ function ManageHockeyMatchContent({ match, setMatch, onClose, mode }: ManageHock
             skipToShootoutLoading={Boolean(periodManagement.periodLoading[periodManagement.shootoutPeriodNumber])}
             onSkipToShootout={handleSkipToShootout}
           />
+          {(canEnterFinalResult || match.isResultOnly) && (
+            <div className="manage-match-final-result">
+              {match.isResultOnly && (
+                <span className="manage-match-final-result__badge">
+                  {t('tournamentFormat.finalResult.resultOnlyBadge')}
+                </span>
+              )}
+              {canEnterFinalResult && (
+                <button
+                  type="button"
+                  className="manage-match-final-result__button"
+                  onClick={() => setShowFinalResultDialog(true)}
+                  disabled={busy}
+                >
+                  {t('tournamentFormat.finalResult.action')}
+                </button>
+              )}
+            </div>
+          )}
           <LiveMatchQuickActions
             loading={busy}
             currentMatch={match}
@@ -910,6 +939,22 @@ function ManageHockeyMatchContent({ match, setMatch, onClose, mode }: ManageHock
           initialTimeInSeconds={getInPeriodSeconds()}
           onSubmit={recordMissedPenalty}
           onClose={() => setMissedPenaltySideId(null)}
+        />
+      )}
+      {showFinalResultDialog && (
+        <FinalResultDialog
+          homeTeamName={(home ? teamNames.get(home.teamId) : undefined) ?? t('hockey.matches.manage.home', 'Home')}
+          awayTeamName={(away ? teamNames.get(away.teamId) : undefined) ?? t('hockey.matches.manage.away', 'Away')}
+          allowOvertime
+          allowShootout
+          isPlayoff={match.playoffRound != null}
+          onSubmit={async (result: MatchFinalResultRequest): Promise<void> => {
+            stopClock();
+            const updated: HockeyMatchDto = await tournamentFormatService.enterFinalResult<HockeyMatchDto>('hockey', match.id, result);
+            restoreFromMatch(updated);
+            setMatch(updated);
+          }}
+          onClose={() => setShowFinalResultDialog(false)}
         />
       )}
       {showDecisionDialog && (

@@ -1,0 +1,60 @@
+@use '../../../styles/variables' as *;
+
+.tournament-playoff-matches {
+  margin: 0 0 24px;
+  padding: 16px;
+  border: 1px solid $color-neutral-medium-grey;
+  border-radius: 8px;
+  background: $color-neutral-white;
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+
+    h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+    }
+  }
+
+  &__empty {
+    margin: 0;
+    font-size: 14px;
+    color: $color-neutral-dark-grey;
+  }
+
+  &__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid $color-neutral-light-grey;
+    flex-wrap: wrap;
+
+    &:last-child {
+      border-bottom: none;
+    }
+  }
+
+  &__name {
+    flex: 1 1 240px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  &__time {
+    font-size: 13px;
+    color: $color-neutral-dark-grey;
+  }
+}

@@ -178,6 +178,15 @@ internal static class FloorballMatchStatisticsSupport
 
             teamStats.UndoMatchResult(
                 ResultOf(match, teamId), teamId == match.HomeTeamId, match.WentToShootout, match.WentToOvertime, standingRules);
+            if (match.IsResultOnly)
+            {
+                // A result entered without events added its goals at completion, not per goal event.
+                int ownScore = teamId == match.HomeTeamId ? match.HomeScore : match.AwayScore;
+                for (int i = 0; i < ownScore; i++)
+                    teamStats.DecrementGoalsFor();
+                for (int i = 0; i < OpponentScore(match, teamId); i++)
+                    teamStats.DecrementGoalsAgainst();
+            }
             await repository.SaveTeamSeasonStatisticsAsync(teamStats, cancellationToken);
         }
 

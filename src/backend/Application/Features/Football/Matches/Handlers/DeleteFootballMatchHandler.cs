@@ -42,10 +42,21 @@ public class DeleteFootballMatchHandler : IRequestHandler<DeleteFootballMatchCom
             return Result.NotFound("FootballMatch", request.MatchId);
         }
 
-        // Bracket advancement is not rolled back, so a playoff match can only be removed before it starts.
-        if (match.PlayoffRound.HasValue && match.Status != FootballMatchStatus.Scheduled)
+        // Bracket advancement is not rolled back, so a bracket match can only be removed before it
+        // starts. Placement games feed no other match.
+        if (match.IsChampionshipBracketMatch && match.Status != FootballMatchStatus.Scheduled)
         {
             return Result.Failure("A playoff match that has been started cannot be deleted.");
+        }
+
+        // Matches whose winner advanced into this one lose that link.
+        if (match.PlayoffRound.HasValue)
+        {
+            foreach (FootballMatch feeder in (await _matchRepository.GetByCompetitionIdAsync(match.CompetitionId))
+                .Where(m => m.NextMatchId == match.Id))
+            {
+                feeder.UnlinkNextMatch();
+            }
         }
 
         await FootballMatchStatisticsSupport.UndoMatchAsync(

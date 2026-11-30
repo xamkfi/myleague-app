@@ -330,3 +330,55 @@
     }
   }
 }
+
+.tournament-bracket__match-title {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.tournament-bracket__placement {
+  margin-top: 24px;
+}
+
+.tournament-bracket__placement-matches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+// Phones: one column. Rounds stack in bracket order instead of scrolling sideways, so every card
+// is shown at full width and nothing is cut off at the screen edge.
+@media (max-width: 640px) {
+  .tournament-bracket {
+    padding: map.get($spacing, 'sm');
+
+    &__scroller {
+      overflow-x: visible;
+      padding-bottom: 0;
+    }
+
+    &__rounds {
+      flex-direction: column;
+      min-width: 0;
+      gap: map.get($spacing, 'lg');
+    }
+
+    &__round {
+      min-width: 0;
+      max-width: none;
+    }
+
+    &__round-header {
+      position: static;
+    }
+
+    &__round-matches {
+      justify-content: flex-start;
+    }
+
+    &__placement-matches {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

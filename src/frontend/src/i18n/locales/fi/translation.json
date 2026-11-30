@@ -1764,6 +1764,7 @@
         "matchesLoadError": "Otteluiden tilan lataaminen epäonnistui — esiehtoja ei voida vahvistaa. Tarkista ottelujen tilanne ennen lifecycle-toimintoja.",
         "startGroupStageSuccess": "Alkulohkot aloitettu onnistuneesti.",
         "startPlayoffStageSuccess": "Pudotuspelit aloitettu onnistuneesti.",
+        "startPlayoffsWithoutBracketSuccess": "Pudotuspelit aloitettu ilman otteluita. Lisää pudotuspeliottelut käsin.",
         "completeSuccess": "Turnaus päätetty onnistuneesti.",
         "cancelSuccess": "Turnaus peruttu onnistuneesti.",
         "statusDescription": {
@@ -4735,5 +4736,76 @@
   },
   "seasonImport": {
     "existingCount": "(+{{count}} olemassa)"
+  },
+  "tournamentFormat": {
+    "finalResult": {
+      "action": "Syötä lopputulos",
+      "title": "Syötä lopputulos",
+      "hint": "Vain lopputulos tallennetaan. Ottelu päätetään ilman pelaajia, maalivahteja, toimitsijoita tai tapahtumia.",
+      "homeGoals": "{{team}} maalit",
+      "awayGoals": "{{team}} maalit",
+      "decision": "Ratkesi",
+      "submit": "Tallenna tulos",
+      "resultOnlyBadge": "Vain tulos",
+      "errors": {
+        "noDrawInPlayoffs": "Pudotuspeliottelu ei voi päättyä tasan.",
+        "oneGoalMargin": "Jatkoajalla tai voittolaukauskilpailussa ratkenneen ottelun maaliero on yksi.",
+        "hasEvents": "Ottelussa on jo tapahtumia. Kirjaa loput tapahtumina tai poista tapahtumat ensin.",
+        "invalidGoals": "Syötä maalit väliltä 0–99.",
+        "failed": "Tuloksen tallennus epäonnistui."
+      }
+    },
+    "startRequirements": {
+      "title": "Ottelun aloitus",
+      "hint": "Ota nämä pois, kun turnauksessa kirjataan vain tuloksia. Ottelun voi silloin aloittaa tai sille voi syöttää lopputuloksen ilman kokoonpanoa tai toimitsijoita.",
+      "requireOfficials": "Ottelun aloitus vaatii tuomarit",
+      "requireLineup": "Ottelun aloitus vaatii maalivahdit",
+      "requireLineupFootball": "Ottelun aloitus vaatii kokoonpanon",
+      "saved": "Ottelun aloitusasetukset tallennettu",
+      "missingOfficials": "Lisää tuomari ennen ottelun aloitusta.",
+      "missingGoalies": "Valitse molemmat maalivahdit ennen ottelun aloitusta."
+    },
+    "playoffs": {
+      "sizeHint": "Kaavio luodaan 2–8 joukkueelle. Puuttuvat paikat ovat parhaiden sijoitettujen vapaakierroksia. Muissa formaateissa aloita pudotuspelit luomatta kaaviota ja lisää ottelut käsin.",
+      "startWithoutGenerating": "Aloita pudotuspelit ilman kaaviota",
+      "startWithoutGeneratingHint": "Pudotuspelivaihe alkaa ilman otteluita. Lisää pudotus- ja sijoitusottelut käsin.",
+      "placementGames": "Sijoitusottelut",
+      "placementFor": "Ottelu sijasta {{position}}",
+      "bye": "Vapaakierros",
+      "manual": {
+        "title": "Pudotus- ja sijoitusottelut",
+        "add": "Lisää pudotuspeliottelu",
+        "edit": "Muokkaa pudotuspeliottelua",
+        "round": "Kierros",
+        "order": "Järjestys kierroksella",
+        "orderHint": "0 = kierroksen ensimmäinen ottelu",
+        "placementPosition": "Ratkaistava sija",
+        "placementPositionHint": "Esimerkiksi 5 ottelulle sijasta 5",
+        "label": "Nimi (valinnainen)",
+        "homeTeam": "Kotijoukkue",
+        "awayTeam": "Vierasjoukkue",
+        "teamTbd": "Ei vielä tiedossa",
+        "dateTime": "Päivä ja aika",
+        "venue": "Paikka",
+        "nextMatch": "Voittaja jatkaa otteluun",
+        "nextMatchNone": "Ei jatko-ottelua",
+        "nextSlot": "Voittaja pelaa",
+        "slotHome": "Kotijoukkueena",
+        "slotAway": "Vierasjoukkueena",
+        "saved": "Pudotuspeliottelu tallennettu",
+        "failed": "Pudotuspeliottelun tallennus epäonnistui",
+        "empty": "Pudotuspeliotteluita ei vielä ole."
+      },
+      "rounds": {
+        "Qualification": "Karsinta",
+        "RoundOf16": "Neljännesvälierä",
+        "QuarterFinal": "Puolivälierä",
+        "SemiFinal": "Välierä",
+        "ThirdPlaceMatch": "Pronssiottelu",
+        "BronzeGame": "Pronssiottelu",
+        "Final": "Finaali",
+        "PlacementGame": "Sijoitusottelu"
+      }
+    }
   }
 }

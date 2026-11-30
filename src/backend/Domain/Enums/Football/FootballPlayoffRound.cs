@@ -9,7 +9,12 @@ public enum FootballPlayoffRound
     QuarterFinal = 1,
     SemiFinal = 2,
     ThirdPlaceMatch = 3,
-    Final = 4
+    Final = 4,
+
+    /// <summary>
+    /// A match for a placing outside the championship bracket (for example 5th place), added by hand.
+    /// </summary>
+    PlacementGame = 5
 }
 
 /// <summary>

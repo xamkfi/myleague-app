@@ -163,6 +163,45 @@ public class FloorballMatch : BaseEntity
     public FloorballPlayoffSlot? NextMatchSlot { get; private set; }
 
     /// <summary>
+    /// Gets the placing a placement game decides (for example 5 for the match for 5th place).
+    /// Null for other matches.
+    /// </summary>
+    public int? PlacementPosition { get; private set; }
+
+    /// <summary>
+    /// Gets an optional label shown for a playoff or placement match (for example "Match for 7th place").
+    /// </summary>
+    public string? PlayoffLabel { get; private set; }
+
+    /// <summary>
+    /// Gets whether the final result was entered without match events. Such a match has no goals,
+    /// penalties or period breakdown, only the final score.
+    /// </summary>
+    public bool IsResultOnly { get; private set; }
+
+    /// <summary>
+    /// Gets whether this match is part of the championship bracket (quarterfinal, semifinal,
+    /// third-place match or final). Placement games are not.
+    /// </summary>
+    public bool IsChampionshipBracketMatch =>
+        PlayoffRound is FloorballPlayoffRound.QuarterFinal
+            or FloorballPlayoffRound.SemiFinal
+            or FloorballPlayoffRound.ThirdPlaceMatch
+            or FloorballPlayoffRound.Final;
+
+    /// <summary>
+    /// Gets whether the match needs at least one official before it can start. Tournaments can
+    /// turn this off; other competitions always require it.
+    /// </summary>
+    public bool RequiresOfficialsToStart => Competition is not FloorballTournament tournament || tournament.RequireOfficialsToStart;
+
+    /// <summary>
+    /// Gets whether the match needs both active goalies before it can start. Tournaments can turn
+    /// this off; other competitions always require it.
+    /// </summary>
+    public bool RequiresLineupToStart => Competition is not FloorballTournament tournament || tournament.RequireLineupToStart;
+
+    /// <summary>
     /// Gets the match officials (referees)
     /// </summary>
     public IReadOnlyCollection<FloorballReferee> Officials => _officials.AsReadOnly();
@@ -441,10 +480,10 @@ public class FloorballMatch : BaseEntity
             throw new InvalidOperationException(
                 "Ottelua ei voi aloittaa: molempien joukkueiden tulee olla valittuina.");
 
-        if (_officials.Count == 0)
+        if (RequiresOfficialsToStart && _officials.Count == 0)
             throw new InvalidOperationException("Cannot start a match without officials.");
 
-        if (HomeActiveGoalieId is null || AwayActiveGoalieId is null)
+        if (RequiresLineupToStart && (HomeActiveGoalieId is null || AwayActiveGoalieId is null))
         {
             throw new InvalidOperationException("A match cannot start without goalies assigned for both teams.");
         }
@@ -1008,6 +1047,79 @@ public class FloorballMatch : BaseEntity
         if (PlayoffRound != null && HomeScore == AwayScore)
             throw new InvalidOperationException("Playoff matches cannot end in a draw. Record overtime or shootout result first.");
 
+        FinishCompletion();
+    }
+
+    /// <summary>
+    /// Completes the match with a final score and no events. Used when only the result is known,
+    /// so the match does not need to be started, and no players, goalies or officials are needed.
+    /// The regular periods stay 0-0; an overtime or shootout decision adds that period with the
+    /// one deciding goal.
+    /// </summary>
+    /// <param name="homeGoals">Home team goals.</param>
+    /// <param name="awayGoals">Away team goals.</param>
+    /// <param name="decision">How the match was decided.</param>
+    /// <exception cref="InvalidOperationException">Thrown when the match state or the score does not allow it.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when a goal count is negative.</exception>
+    public void EnterFinalResult(int homeGoals, int awayGoals, MatchDecision decision)
+    {
+        if (Status is not (FloorballMatchStatus.Scheduled or FloorballMatchStatus.InProgress or FloorballMatchStatus.Postponed))
+            throw new InvalidOperationException($"Cannot enter a final result when match status is {Status}.");
+        if (HomeTeamId is null || AwayTeamId is null)
+            throw new InvalidOperationException("Both teams must be set before the result can be entered.");
+        if (homeGoals < 0)
+            throw new ArgumentOutOfRangeException(nameof(homeGoals), "Goals cannot be negative.");
+        if (awayGoals < 0)
+            throw new ArgumentOutOfRangeException(nameof(awayGoals), "Goals cannot be negative.");
+        if (_events.Count > 0)
+            throw new InvalidOperationException("The match already has events. Record the rest of the match with events, or delete them first.");
+
+        bool isDraw = homeGoals == awayGoals;
+        switch (decision)
+        {
+            case MatchDecision.Regulation:
+                if (isDraw && PlayoffRound != null)
+                    throw new InvalidOperationException("Playoff matches cannot end in a draw.");
+                break;
+            case MatchDecision.Overtime:
+                if (!MatchRules.AllowOvertime)
+                    throw new InvalidOperationException("Overtime is not allowed by the match rules.");
+                if (Math.Abs(homeGoals - awayGoals) != 1)
+                    throw new InvalidOperationException("A match decided in overtime must end with a one-goal difference.");
+                break;
+            case MatchDecision.Shootout:
+                if (!MatchRules.AllowShootout)
+                    throw new InvalidOperationException("Shootout is not allowed by the match rules.");
+                if (Math.Abs(homeGoals - awayGoals) != 1)
+                    throw new InvalidOperationException("A match decided in a shootout must end with a one-goal difference.");
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(decision), decision, "Unknown match decision.");
+        }
+
+        _periodScores.RemoveAll(ps => ps.PeriodNumber > MatchRules.NumberOfPeriods);
+        WentToOvertime = decision == MatchDecision.Overtime;
+        WentToShootout = decision == MatchDecision.Shootout;
+        HomeScore = homeGoals;
+        AwayScore = awayGoals;
+        IsResultOnly = true;
+
+        if (decision != MatchDecision.Regulation)
+        {
+            int extraPeriod = decision == MatchDecision.Overtime ? OvertimePeriodNumber : ShootoutPeriodNumber;
+            EnsurePeriodScore(extraPeriod);
+            FloorballPeriodScore deciding = _periodScores.First(ps => ps.PeriodNumber == extraPeriod);
+            if (homeGoals > awayGoals)
+                deciding.IncrementHomeScore();
+            else
+                deciding.IncrementAwayScore();
+        }
+
+        FinishCompletion();
+    }
+
+    private void FinishCompletion()
+    {
         Status = FloorballMatchStatus.Completed;
 
         // A completed match has no open periods. The desk typically finishes straight from the
@@ -1087,7 +1199,30 @@ public class FloorballMatch : BaseEntity
         if (Status != FloorballMatchStatus.Completed)
             throw new InvalidOperationException($"Can only reopen a completed match. Current status: {Status}.");
 
+        if (IsResultOnly)
+        {
+            // A result entered without events has nothing to continue from: start again at 0-0.
+            ClearResultOnly();
+        }
+
         Status = FloorballMatchStatus.InProgress;
+    }
+
+    /// <summary>
+    /// Clears a final result that was entered without events, back to 0-0 with open periods.
+    /// </summary>
+    private void ClearResultOnly()
+    {
+        HomeScore = 0;
+        AwayScore = 0;
+        WentToOvertime = false;
+        WentToShootout = false;
+        IsResultOnly = false;
+        _periodScores.RemoveAll(ps => ps.PeriodNumber > MatchRules.NumberOfPeriods);
+        foreach (FloorballPeriodScore periodScore in _periodScores)
+        {
+            periodScore.Reopen();
+        }
     }
 
     /// <summary>
@@ -1309,18 +1444,43 @@ public class FloorballMatch : BaseEntity
         FloorballPlayoffRound round,
         int matchOrder,
         Guid? nextMatchId,
-        FloorballPlayoffSlot? nextMatchSlot)
+        FloorballPlayoffSlot? nextMatchSlot,
+        int? placementPosition = null,
+        string? label = null)
     {
+        if (round == FloorballPlayoffRound.None)
+            throw new ArgumentException("A playoff match needs a round.", nameof(round));
         if (matchOrder < 0)
             throw new ArgumentOutOfRangeException(nameof(matchOrder), "Playoff match order must be non-negative.");
         if (nextMatchId.HasValue != nextMatchSlot.HasValue)
             throw new ArgumentException("NextMatchId and NextMatchSlot must be provided together.");
+        if (nextMatchId.HasValue && nextMatchId.Value == Id)
+            throw new ArgumentException("A match cannot advance into itself.", nameof(nextMatchId));
+        if (placementPosition.HasValue && round != FloorballPlayoffRound.PlacementGame)
+            throw new ArgumentException("Only a placement game has a placing.", nameof(placementPosition));
+        if (placementPosition is < 1)
+            throw new ArgumentOutOfRangeException(nameof(placementPosition), "The placing must be at least 1.");
+        string? trimmedLabel = string.IsNullOrWhiteSpace(label) ? null : label.Trim();
+        if (trimmedLabel is { Length: > 100 })
+            throw new ArgumentException("The label can be at most 100 characters.", nameof(label));
 
         PlayoffRound = round;
         PlayoffMatchOrder = matchOrder;
         NextMatchId = nextMatchId;
         NextMatchSlot = nextMatchSlot;
+        PlacementPosition = placementPosition;
+        PlayoffLabel = trimmedLabel;
         TournamentStage = MapRoundToStage(round);
+        TournamentGroupId = null;
+    }
+
+    /// <summary>
+    /// Removes the link to the match the winner advances to, for example when that match is deleted.
+    /// </summary>
+    public void UnlinkNextMatch()
+    {
+        NextMatchId = null;
+        NextMatchSlot = null;
     }
 
     /// <summary>
@@ -1403,6 +1563,7 @@ public class FloorballMatch : BaseEntity
             FloorballPlayoffRound.SemiFinal => FloorballTournamentStage.Semifinal,
             FloorballPlayoffRound.ThirdPlaceMatch => FloorballTournamentStage.ThirdPlace,
             FloorballPlayoffRound.Final => FloorballTournamentStage.Final,
+            FloorballPlayoffRound.PlacementGame => FloorballTournamentStage.Placement,
             _ => FloorballTournamentStage.None
         };
 

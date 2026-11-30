@@ -14,6 +14,17 @@ public class FootballTournament : FootballCompetition
     public FootballTournamentStatus TournamentStatus { get; private set; }
     public FootballTournamentRules TournamentRules { get; private set; }
     public Guid? ChampionTeamId { get; private set; }
+
+    /// <summary>
+    /// Gets whether a match must have at least one official before it can start (on top of the
+    /// match rules' own <c>RequireOfficialsToStart</c>).
+    /// </summary>
+    public bool RequireOfficialsToStart { get; private set; } = true;
+
+    /// <summary>
+    /// Gets whether a match must have a ready lineup for both teams before it can start.
+    /// </summary>
+    public bool RequireLineupToStart { get; private set; } = true;
     public IReadOnlyCollection<FootballTournamentGroup> Groups => _groups.AsReadOnly();
     private readonly List<FootballTournamentGroup> _groups = new();
     public IReadOnlyCollection<FootballPlayoffScheduleSlot> PlayoffSchedule => PlayoffScheduleBacking.AsReadOnly();
@@ -90,6 +101,34 @@ public class FootballTournament : FootballCompetition
 
         TournamentRules = rules;
         UpdateMatchRules(rules.GroupStageMatchRules);
+    }
+
+    /// <summary>
+    /// Sets what a match of this tournament needs before it can start. Unlike the other rules
+    /// this can change while the tournament is running.
+    /// </summary>
+    /// <param name="requireOfficials">Whether at least one official is required.</param>
+    /// <param name="requireLineup">Whether both lineups are required.</param>
+    /// <exception cref="InvalidOperationException">Thrown when the tournament is completed or cancelled.</exception>
+    public void SetMatchStartRequirements(bool requireOfficials, bool requireLineup)
+    {
+        if (TournamentStatus is FootballTournamentStatus.Completed or FootballTournamentStatus.Cancelled)
+            throw new InvalidOperationException($"Cannot change match start requirements when status is {TournamentStatus}.");
+
+        RequireOfficialsToStart = requireOfficials;
+        RequireLineupToStart = requireLineup;
+    }
+
+    /// <summary>
+    /// Ensures a playoff or placement match can be added by hand.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Thrown when the tournament has no playoff stage or has ended.</exception>
+    public void EnsureCanAddPlayoffMatch()
+    {
+        if (!TournamentRules.HasPlayoffStage)
+            throw new InvalidOperationException("This tournament does not have a playoff stage.");
+        if (TournamentStatus is FootballTournamentStatus.Completed or FootballTournamentStatus.Cancelled)
+            throw new InvalidOperationException($"Cannot add playoff matches when status is {TournamentStatus}.");
     }
 
     public void StartGroupStage()

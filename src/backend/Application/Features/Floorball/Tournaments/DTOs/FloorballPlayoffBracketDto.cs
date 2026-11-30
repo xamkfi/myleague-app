@@ -18,7 +18,7 @@ public record FloorballPlayoffBracketDto(
     List<FloorballPlayoffRoundDto> Rounds);
 
 /// <summary>
-/// One round of the bracket (Quarterfinal, Semifinal, ThirdPlaceMatch, Final).
+/// One round of the bracket (QuarterFinal, SemiFinal, ThirdPlaceMatch, Final, PlacementGame).
 /// </summary>
 public record FloorballPlayoffRoundDto(
     string Round,
@@ -42,7 +42,9 @@ public record FloorballPlayoffMatchDto(
     bool IsHomeFeederResolved,
     bool IsAwayFeederResolved,
     Guid? NextMatchId,
-    string? NextMatchSlot);
+    string? NextMatchSlot,
+    int? PlacementPosition = null,
+    string? Label = null);
 
 /// <summary>
 /// Compact team representation used inside the bracket DTO.

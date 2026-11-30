@@ -324,11 +324,21 @@ namespace MyLeague.Infrastructure.Migrations.FloorBallDb
                     b.Property<Guid?>("HomeTeamId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("IsResultOnly")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid?>("NextMatchId")
                         .HasColumnType("uuid");
 
                     b.Property<int?>("NextMatchSlot")
                         .HasColumnType("integer");
+
+                    b.Property<int?>("PlacementPosition")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PlayoffLabel")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<int?>("PlayoffMatchOrder")
                         .HasColumnType("integer");
@@ -1517,6 +1527,12 @@ namespace MyLeague.Infrastructure.Migrations.FloorBallDb
                     b.Property<string>("ContentHtml")
                         .HasMaxLength(50000)
                         .HasColumnType("character varying(50000)");
+
+                    b.Property<bool>("RequireLineupToStart")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("RequireOfficialsToStart")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("TournamentStatus")
                         .HasColumnType("integer");

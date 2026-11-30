@@ -319,3 +319,21 @@
     }
   }
 }
+
+// Phones: the page template already gives the side gutter, so the page and its cards keep only
+// a small inner padding. A bracket inside a card drops its own box so it is not boxed twice.
+@media (max-width: 480px) {
+  .tournament-page {
+    padding-left: 0;
+    padding-right: 0;
+
+    &__card {
+      padding: map.get($spacing, 'md') map.get($spacing, 'sm');
+    }
+
+    &__card .tournament-bracket {
+      padding: 0;
+      box-shadow: none;
+    }
+  }
+}

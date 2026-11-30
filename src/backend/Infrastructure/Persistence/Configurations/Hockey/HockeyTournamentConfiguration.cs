@@ -13,6 +13,9 @@ public class HockeyTournamentConfiguration : IEntityTypeConfiguration<HockeyTour
         builder.Property(t => t.Venue).HasMaxLength(200);
         builder.Property(t => t.CurrentStage).IsRequired().HasConversion<string>();
         builder.Property(t => t.ChampionCompetitionTeamId);
+        // The migration sets DEFAULT true so existing tournaments keep the strict start requirements.
+        builder.Property(t => t.RequireOfficialsToStart);
+        builder.Property(t => t.RequireLineupToStart);
 
         builder.OwnsOne(t => t.TournamentRules, tr =>
         {

@@ -34,6 +34,18 @@ public class HockeyMatch : BaseEntity
     public Guid? NextMatchId { get; private set; }
     public HockeyTeamSlot? NextMatchSlot { get; private set; }
 
+    /// <summary>Gets the placing a placement game decides (for example 5). Null for other matches.</summary>
+    public int? PlacementPosition { get; private set; }
+
+    /// <summary>Gets an optional label shown for a playoff or placement match.</summary>
+    public string? PlayoffLabel { get; private set; }
+
+    /// <summary>
+    /// Gets whether the final result was entered without match events. Such a match has only the
+    /// final score, no goals, penalties or period breakdown.
+    /// </summary>
+    public bool IsResultOnly { get; private set; }
+
     public DateTime ScheduledStartTime { get; private set; }
     public DateTime? ActualStartTime { get; private set; }
     public DateTime? ActualEndTime { get; private set; }
@@ -304,7 +316,66 @@ public class HockeyMatch : BaseEntity
         {
             ResultType = null;
             ActualEndTime = null;
+            if (IsResultOnly)
+            {
+                // A result entered without events has nothing to continue from: start again at 0-0.
+                foreach (HockeyMatchTeam matchTeam in _matchTeams)
+                {
+                    matchTeam.SetGoals(0);
+                }
+                WentToOvertime = false;
+                WentToShootout = false;
+                IsResultOnly = false;
+            }
         }
+    }
+
+    /// <summary>
+    /// Finishes the match with a final score and no events. Used when only the result is known, so
+    /// the match does not need to be started and no players, goalies or officials are needed.
+    /// </summary>
+    /// <param name="homeGoals">Home team goals.</param>
+    /// <param name="awayGoals">Away team goals.</param>
+    /// <param name="decision">How the match was decided.</param>
+    /// <param name="finishedAt">When the result was entered; now when null.</param>
+    /// <exception cref="InvalidOperationException">Thrown when the match state or the score does not allow it.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when a goal count is negative.</exception>
+    public void EnterFinalResult(int homeGoals, int awayGoals, MatchDecision decision, DateTime? finishedAt = null)
+    {
+        if (Status is HockeyMatchStatus.Finished or HockeyMatchStatus.Cancelled or HockeyMatchStatus.Forfeit)
+            throw new InvalidOperationException($"Cannot enter a final result when match status is {Status}.");
+        if (HomeMatchTeam is null || AwayMatchTeam is null)
+            throw new InvalidOperationException("Both teams must be set before the result can be entered.");
+        if (homeGoals < 0)
+            throw new ArgumentOutOfRangeException(nameof(homeGoals), "Goals cannot be negative.");
+        if (awayGoals < 0)
+            throw new ArgumentOutOfRangeException(nameof(awayGoals), "Goals cannot be negative.");
+        if (_events.Any(e => e is not HockeyPeriodEvent))
+            throw new InvalidOperationException("The match already has events. Record the rest of the match with events, or delete them first.");
+
+        switch (decision)
+        {
+            case MatchDecision.Regulation:
+                if (homeGoals == awayGoals && IsPlayoffBracketMatch)
+                    throw new InvalidOperationException("Playoff matches cannot end in a draw.");
+                break;
+            case MatchDecision.Overtime:
+            case MatchDecision.Shootout:
+                if (Math.Abs(homeGoals - awayGoals) != 1)
+                    throw new InvalidOperationException("A match decided in overtime or a shootout must end with a one-goal difference.");
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(decision), decision, "Unknown match decision.");
+        }
+
+        HomeMatchTeam.SetGoals(homeGoals);
+        AwayMatchTeam.SetGoals(awayGoals);
+        WentToOvertime = decision == MatchDecision.Overtime;
+        WentToShootout = decision == MatchDecision.Shootout;
+        IsResultOnly = true;
+        ResultType = null;
+        ActualStartTime ??= finishedAt ?? DateTime.UtcNow;
+        MarkFinished(finishedAt);
     }
 
     public void SetResultType(HockeyMatchResultType? resultType) => ResultType = resultType;
@@ -393,8 +464,20 @@ public class HockeyMatch : BaseEntity
         HockeyPlayoffRound round,
         int matchOrder,
         Guid? nextMatchId,
-        HockeyTeamSlot? nextMatchSlot)
+        HockeyTeamSlot? nextMatchSlot,
+        int? placementPosition = null,
+        string? label = null)
     {
+        if (nextMatchId.HasValue && nextMatchId.Value == Id)
+            throw new ArgumentException("A match cannot advance into itself.", nameof(nextMatchId));
+        if (placementPosition.HasValue && round != HockeyPlayoffRound.PlacementGame)
+            throw new ArgumentException("Only a placement game has a placing.", nameof(placementPosition));
+        if (placementPosition is < 1)
+            throw new ArgumentOutOfRangeException(nameof(placementPosition), "The placing must be at least 1.");
+        string? trimmedLabel = string.IsNullOrWhiteSpace(label) ? null : label.Trim();
+        if (trimmedLabel is { Length: > 100 })
+            throw new ArgumentException("The label can be at most 100 characters.", nameof(label));
+
         if (matchOrder < 0)
             throw new ArgumentOutOfRangeException(nameof(matchOrder), "Playoff match order must be non-negative.");
         if (nextMatchId.HasValue != nextMatchSlot.HasValue)
@@ -408,6 +491,17 @@ public class HockeyMatch : BaseEntity
         PlayoffMatchOrder = matchOrder;
         NextMatchId = nextMatchId;
         NextMatchSlot = nextMatchSlot;
+        PlacementPosition = placementPosition;
+        PlayoffLabel = trimmedLabel;
+    }
+
+    /// <summary>
+    /// Removes the link to the match the winner advances to, for example when that match is deleted.
+    /// </summary>
+    public void UnlinkNextMatch()
+    {
+        NextMatchId = null;
+        NextMatchSlot = null;
     }
 
     /// <summary>
@@ -543,6 +637,9 @@ public class HockeyMatch : BaseEntity
             throw new InvalidOperationException("Event match team must belong to this match.");
         if (_events.Any(e => e.Id == matchEvent.Id))
             throw new InvalidOperationException("Event is already part of this match.");
+
+        if (matchEvent is HockeyGoal && IsResultOnly)
+            throw new InvalidOperationException("The result was entered without events. Reopen the match to record goals.");
 
         _events.Add(matchEvent);
 
@@ -877,6 +974,24 @@ public class HockeyMatch : BaseEntity
     /// </summary>
     public bool IsPlayoffBracketMatch =>
         PlayoffRound is not null || NextMatchId is not null || PlayoffSeriesId is not null;
+
+    /// <summary>
+    /// Whether the match is part of the championship bracket. Placement games and series are not.
+    /// </summary>
+    public bool IsChampionshipBracketMatch =>
+        PlayoffRound is not null and not HockeyPlayoffRound.PlacementGame && PlayoffSeriesId is null;
+
+    /// <summary>
+    /// Whether the match needs officials before it can start. Tournaments can turn this off.
+    /// Read from the loaded competition; strict when it is not loaded.
+    /// </summary>
+    public bool RequiresOfficialsToStart => Competition is not HockeyTournament tournament || tournament.RequireOfficialsToStart;
+
+    /// <summary>
+    /// Whether the match needs both goalies before it can start. Tournaments can turn this off.
+    /// Read from the loaded competition; strict when it is not loaded.
+    /// </summary>
+    public bool RequiresLineupToStart => Competition is not HockeyTournament tournament || tournament.RequireLineupToStart;
 
     private Guid? ResolveCompetitionTeamId(Guid teamId, HockeyCompetitionTeam? competitionTeam)
     {

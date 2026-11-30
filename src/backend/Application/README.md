@@ -54,6 +54,7 @@ A slice uses whichever of `Commands/`, `Queries/`, `Handlers/`, `DTOs/`, `Mappin
 | `IPaginationService` | `Services/Common/` | Reads `Pagination:Global` and `Pagination:Resources:<ResourceKey>` from appsettings. Page size 0 means "use the default" |
 | `IClubAdminAccessService` | `Services/Common/` | `CanManageClubAsync(personId, clubId)`: is this person an active manager of the club |
 | `IMatchTimerService`, `ITimerStore` | `Features/Common/CrossCutting/MatchTimer/Services/` | Timer logic; the store is in-memory (Infrastructure) |
+| `KnockoutBracketPlanner` | `Features/Common/CrossCutting/Tournaments/` | Sport-neutral bracket layout for 2–8 qualifiers with byes and cross-group seeds. Each sport's playoff-stage handler maps it to its own rounds |
 
 ## Pipeline and registration
 
