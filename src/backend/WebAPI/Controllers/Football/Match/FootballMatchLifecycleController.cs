@@ -59,6 +59,26 @@ public class FootballMatchLifecycleController : BaseApiController
     }
 
     /// <summary>
+    /// Completes a football match with only its final result, without events. The match does not
+    /// need to be started, and no lineups or officials are needed. Overtime means extra time and
+    /// shootout means a penalty shootout.
+    /// </summary>
+    [HttpPut("final-result")]
+    [ProducesResponseType(typeof(ApiResponse<FootballMatchDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<FootballMatchDto>>> EnterFinalResult(
+        Guid matchId,
+        [FromBody] EnterMatchFinalResultRequest request,
+        CancellationToken cancellationToken)
+    {
+        Result<FootballMatchDto> result = await _mediator.Send(
+            new EnterFootballMatchFinalResultCommand(matchId, request.HomeGoals, request.AwayGoals, request.Decision),
+            cancellationToken);
+        return HandleResult(result, "Final result entered successfully", "Failed to enter final result");
+    }
+
+    /// <summary>
     /// Reopen match
     /// </summary>
     [HttpPut("reopen")]

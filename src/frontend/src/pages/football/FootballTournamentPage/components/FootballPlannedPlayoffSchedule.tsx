@@ -56,6 +56,7 @@ export default function PlannedPlayoffSchedule({
       SemiFinal: 2,
       ThirdPlaceMatch: 3,
       Final: 4,
+      PlacementGame: 5,
     };
     return [...tournament.playoffSchedule].sort((a, b) => {
       const aTime = new Date(a.scheduledDateTime).getTime();

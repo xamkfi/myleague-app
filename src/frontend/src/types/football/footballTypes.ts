@@ -280,6 +280,16 @@ export interface FootballMatchDto {
   nextMatchSlot?: string | null;
   refereeDetails?: MatchPersonDto[] | null;
   scorekeepers?: MatchPersonDto[] | null;
+  /** Placing a placement game decides (for example 5). */
+  placementPosition?: number | null;
+  /** Optional label of a playoff or placement match. */
+  playoffLabel?: string | null;
+  /** True when only the final score was entered, without events. */
+  isResultOnly?: boolean;
+  /** Whether the match needs an official before it can start. */
+  requiresOfficialsToStart?: boolean;
+  /** Whether the match needs its lineup (goalies in floorball) before it can start. */
+  requiresLineupToStart?: boolean;
 }
 
 export interface CreateFootballMatchRequest {

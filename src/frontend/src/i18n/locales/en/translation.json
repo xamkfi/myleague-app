@@ -1757,6 +1757,7 @@
         "matchesLoadError": "Failed to load match status — preconditions cannot be verified. Check match progress before triggering lifecycle actions.",
         "startGroupStageSuccess": "Group stage started successfully.",
         "startPlayoffStageSuccess": "Playoff stage started successfully.",
+        "startPlayoffsWithoutBracketSuccess": "Playoffs started without generated matches. Add the playoff matches by hand.",
         "completeSuccess": "Tournament completed successfully.",
         "cancelSuccess": "Tournament cancelled successfully.",
         "statusDescription": {
@@ -4746,5 +4747,76 @@
   },
   "seasonImport": {
     "existingCount": "(+{{count}} existing)"
+  },
+  "tournamentFormat": {
+    "finalResult": {
+      "action": "Enter final result",
+      "title": "Enter final result",
+      "hint": "Only the final score is saved. The match is finished without players, goalies, officials or events.",
+      "homeGoals": "{{team}} goals",
+      "awayGoals": "{{team}} goals",
+      "decision": "Decided in",
+      "submit": "Save result",
+      "resultOnlyBadge": "Result only",
+      "errors": {
+        "noDrawInPlayoffs": "A playoff match cannot end in a draw.",
+        "oneGoalMargin": "A match decided in overtime or a shootout must end with a one-goal difference.",
+        "hasEvents": "The match already has events. Record the rest with events, or delete them first.",
+        "invalidGoals": "Enter goals between 0 and 99.",
+        "failed": "Saving the result failed."
+      }
+    },
+    "startRequirements": {
+      "title": "Starting a match",
+      "hint": "Turn these off when a tournament only records results. A match can then start, or get its final result, without a lineup or officials.",
+      "requireOfficials": "Officials are required to start a match",
+      "requireLineup": "Goalies are required to start a match",
+      "requireLineupFootball": "The lineup is required to start a match",
+      "saved": "Match start settings saved",
+      "missingOfficials": "Add an official before starting the match.",
+      "missingGoalies": "Set both goalies before starting the match."
+    },
+    "playoffs": {
+      "sizeHint": "The bracket is generated for 2–8 teams. Missing places are byes for the top seeds. For other formats, start the playoffs without generating and add the matches by hand.",
+      "startWithoutGenerating": "Start playoffs without generating",
+      "startWithoutGeneratingHint": "The playoff stage starts with no matches. Add the playoff and placement matches by hand.",
+      "placementGames": "Placement games",
+      "placementFor": "Match for {{position}}. place",
+      "bye": "Bye",
+      "manual": {
+        "title": "Playoff and placement matches",
+        "add": "Add playoff match",
+        "edit": "Edit playoff match",
+        "round": "Round",
+        "order": "Order in round",
+        "orderHint": "0 = first match of the round",
+        "placementPosition": "Placing decided",
+        "placementPositionHint": "For example 5 for the match for 5th place",
+        "label": "Label (optional)",
+        "homeTeam": "Home team",
+        "awayTeam": "Away team",
+        "teamTbd": "Not known yet",
+        "dateTime": "Date and time",
+        "venue": "Venue",
+        "nextMatch": "Winner advances to",
+        "nextMatchNone": "No next match",
+        "nextSlot": "Winner plays as",
+        "slotHome": "Home team",
+        "slotAway": "Away team",
+        "saved": "Playoff match saved",
+        "failed": "Saving the playoff match failed",
+        "empty": "No playoff matches yet."
+      },
+      "rounds": {
+        "Qualification": "Qualification",
+        "RoundOf16": "Round of 16",
+        "QuarterFinal": "Quarterfinal",
+        "SemiFinal": "Semifinal",
+        "ThirdPlaceMatch": "Bronze match",
+        "BronzeGame": "Bronze match",
+        "Final": "Final",
+        "PlacementGame": "Placement game"
+      }
+    }
   }
 }

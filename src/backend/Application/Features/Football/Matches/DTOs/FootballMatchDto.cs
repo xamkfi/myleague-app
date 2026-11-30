@@ -40,4 +40,9 @@ public record FootballMatchDto(
     FootballPlayoffSlot? NextMatchSlot = null,
     IReadOnlyCollection<MatchPersonDto>? RefereeDetails = null,
     IReadOnlyCollection<MatchPersonDto>? Scorekeepers = null,
-    IReadOnlyCollection<FootballMissedPenaltyEventDto>? MissedPenaltyEvents = null);
+    IReadOnlyCollection<FootballMissedPenaltyEventDto>? MissedPenaltyEvents = null,
+    int? PlacementPosition = null,
+    string? PlayoffLabel = null,
+    bool IsResultOnly = false,
+    bool RequiresOfficialsToStart = true,
+    bool RequiresLineupToStart = true);

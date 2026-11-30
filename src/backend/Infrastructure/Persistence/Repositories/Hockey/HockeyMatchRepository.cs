@@ -452,7 +452,8 @@ public class HockeyMatchRepository : IHockeyMatchRepository
                     .ThenInclude(s => s.PlayersOnIce)
             .Include(m => m.Events)
             .Include(m => m.Officials)
-            .Include(m => m.PeriodScores);
+            .Include(m => m.PeriodScores)
+            .Include(m => m.Competition);
 
     private IQueryable<HockeyMatch> BuildStatisticsQuery() =>
         _dbContext.HockeyMatches

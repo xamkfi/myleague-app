@@ -71,7 +71,12 @@ public static class HockeyMatchMapper
                 .ToList(),
             match.Scorekeepers
                 .Select(s => new MatchPersonDto(s.PersonId, NameOrEmpty(s.PersonId, scorekeeperNames)))
-                .ToList());
+                .ToList(),
+            match.PlacementPosition,
+            match.PlayoffLabel,
+            match.IsResultOnly,
+            match.RequiresOfficialsToStart,
+            match.RequiresLineupToStart);
     }
 
     private static string NameOrEmpty(Guid id, IReadOnlyDictionary<Guid, string>? names) =>

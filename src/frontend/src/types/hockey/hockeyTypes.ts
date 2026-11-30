@@ -606,6 +606,48 @@ export interface HockeyTournamentDto {
   tournamentRules: HockeyTournamentRulesDto;
   playoffSchedule: HockeyPlayoffScheduleSlotDto[];
   logoUrl?: string | null;
+  /** Whether a match needs officials before it can start. */
+  requireOfficialsToStart?: boolean;
+  /** Whether a match needs both goalies before it can start. */
+  requireLineupToStart?: boolean;
+}
+
+export interface HockeyPlayoffTeamDto {
+  teamId: string;
+  teamName: string;
+  teamLogo: string | null;
+}
+
+export interface HockeyPlayoffMatchDto {
+  matchId: string;
+  order: number;
+  status: string;
+  scheduledDateTime: string;
+  venue: string | null;
+  homeScore: number;
+  awayScore: number;
+  homeTeam: HockeyPlayoffTeamDto | null;
+  awayTeam: HockeyPlayoffTeamDto | null;
+  isHomeFeederResolved: boolean;
+  isAwayFeederResolved: boolean;
+  nextMatchId: string | null;
+  nextMatchSlot: 'Home' | 'Away' | null;
+  placementPosition: number | null;
+  label: string | null;
+}
+
+export interface HockeyPlayoffRoundDto {
+  round: string;
+  matches: HockeyPlayoffMatchDto[];
+}
+
+/** GET /api/HockeyTournament/{id}/playoff-bracket: single-game bracket and placement games. */
+export interface HockeyPlayoffBracketDto {
+  tournamentId: string;
+  tournamentStatus: string;
+  hasThirdPlaceMatch: boolean;
+  champion: HockeyPlayoffTeamDto | null;
+  rounds: HockeyPlayoffRoundDto[];
 }
 
 export interface CreateHockeyTournamentRequest {
@@ -711,6 +753,16 @@ export interface HockeyMatchDto {
   periodScores: HockeyPeriodScoreDto[];
   refereeDetails?: MatchPersonDto[] | null;
   scorekeepers?: MatchPersonDto[] | null;
+  /** Placing a placement game decides (for example 5). */
+  placementPosition?: number | null;
+  /** Optional label of a playoff or placement match. */
+  playoffLabel?: string | null;
+  /** True when only the final score was entered, without events. */
+  isResultOnly?: boolean;
+  /** Whether the match needs officials before it can start. */
+  requiresOfficialsToStart?: boolean;
+  /** Whether the match needs both goalies before it can start. */
+  requiresLineupToStart?: boolean;
 }
 
 /** Score and clock state from GET /HockeyMatch/live, used for polling. */

@@ -75,6 +75,9 @@ public class FootballMatchConfiguration : IEntityTypeConfiguration<FootballMatch
         builder.Property(m => m.PlayoffMatchOrder).IsRequired(false);
         builder.Property(m => m.NextMatchId).IsRequired(false);
         builder.Property(m => m.NextMatchSlot).HasConversion<int?>().IsRequired(false);
+        builder.Property(m => m.PlacementPosition).IsRequired(false);
+        builder.Property(m => m.PlayoffLabel).HasMaxLength(100).IsRequired(false);
+        builder.Property(m => m.IsResultOnly).IsRequired();
         builder.HasOne<FootballMatch>().WithMany().HasForeignKey(m => m.NextMatchId).OnDelete(DeleteBehavior.Restrict);
     }
 }

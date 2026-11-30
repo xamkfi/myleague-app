@@ -544,6 +544,9 @@ namespace MyLeague.Infrastructure.Migrations.HockeyDb
                     b.Property<int>("CurrentPeriodNumber")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("IsResultOnly")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("MatchType")
                         .IsRequired()
                         .HasColumnType("text");
@@ -553,6 +556,13 @@ namespace MyLeague.Infrastructure.Migrations.HockeyDb
 
                     b.Property<string>("NextMatchSlot")
                         .HasColumnType("text");
+
+                    b.Property<int?>("PlacementPosition")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PlayoffLabel")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<int?>("PlayoffMatchOrder")
                         .HasColumnType("integer");
@@ -2888,6 +2898,12 @@ namespace MyLeague.Infrastructure.Migrations.HockeyDb
                     b.Property<string>("CurrentStage")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<bool>("RequireLineupToStart")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("RequireOfficialsToStart")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Venue")
                         .HasMaxLength(200)

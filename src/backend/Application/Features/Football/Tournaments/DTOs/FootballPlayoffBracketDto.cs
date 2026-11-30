@@ -18,7 +18,7 @@ public record FootballPlayoffBracketDto(
     List<FootballPlayoffRoundDto> Rounds);
 
 /// <summary>
-/// One round of the bracket (Quarterfinal, Semifinal, ThirdPlaceMatch, Final).
+/// One round of the bracket (QuarterFinal, SemiFinal, ThirdPlaceMatch, Final, PlacementGame).
 /// </summary>
 public record FootballPlayoffRoundDto(
     string Round,
@@ -42,7 +42,9 @@ public record FootballPlayoffMatchDto(
     bool IsHomeFeederResolved,
     bool IsAwayFeederResolved,
     Guid? NextMatchId,
-    string? NextMatchSlot);
+    string? NextMatchSlot,
+    int? PlacementPosition = null,
+    string? Label = null);
 
 /// <summary>
 /// Compact team representation used inside the bracket DTO.

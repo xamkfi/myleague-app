@@ -74,10 +74,33 @@ namespace WebAPI.Controllers.Floorball.Match
         }
 
         /// <summary>
+        /// Completes a floorball match with only its final result, without events. The match does
+        /// not need to be started, and no players, goalies or officials are needed.
+        /// </summary>
+        [HttpPut("final-result")]
+        [ProducesResponseType(typeof(ApiResponse<FloorballMatchDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<ApiResponse<FloorballMatchDto>>> EnterFinalResult(
+            Guid matchId,
+            [FromBody] EnterMatchFinalResultRequest request,
+            CancellationToken cancellationToken)
+        {
+            _logger.LogInformation("Entering final result for floorball match with ID: {id}", matchId);
+
+            Result<FloorballMatchDto> result = await _mediator.Send(
+                new EnterFloorballMatchFinalResultCommand(matchId, request.HomeGoals, request.AwayGoals, request.Decision),
+                cancellationToken);
+
+            return HandleResult(result, "Final result entered successfully", "Failed to enter final result");
+        }
+
+        /// <summary>
         /// Reopens a previously completed floorball match back to InProgress so the operator can
         /// correct mistakes or continue recording events. Per-match aggregates that were applied
         /// at completion time (team / player / goalie season stats) are reverted in the handler.
-        /// Playoff matches are rejected because bracket propagation rollback is not supported.
+        /// Bracket matches are rejected because bracket propagation rollback is not supported;
+        /// placement games can be reopened.
         /// </summary>
         [HttpPut("reopen")]
         [ProducesResponseType(typeof(ApiResponse<FloorballMatchDto>), StatusCodes.Status200OK)]

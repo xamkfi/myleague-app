@@ -31,6 +31,9 @@ public record FootballPlayoffScheduleSlotDto(
 /// <param name="MatchCount">Total number of matches in the tournament</param>
 /// <param name="PlayoffSchedule">Optional pre-defined playoff schedule (empty when the bracket should be auto-scheduled)</param>
 /// <param name="TeamCategory">Audience / age-group category</param>
+/// <param name="LogoUrl">Tournament logo URL</param>
+/// <param name="RequireOfficialsToStart">Whether a match needs an official before it can start</param>
+/// <param name="RequireLineupToStart">Whether a match needs both lineups before it can start</param>
 public record FootballTournamentDto(
     Guid Id,
     string Name,
@@ -47,4 +50,6 @@ public record FootballTournamentDto(
     int MatchCount,
     List<FootballPlayoffScheduleSlotDto> PlayoffSchedule,
     TeamCategory TeamCategory,
-    string? LogoUrl);
+    string? LogoUrl,
+    bool RequireOfficialsToStart = true,
+    bool RequireLineupToStart = true);

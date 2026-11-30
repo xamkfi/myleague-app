@@ -10,5 +10,6 @@ public enum FootballTournamentStage
     Quarterfinal = 2,
     Semifinal = 3,
     ThirdPlace = 4,
-    Final = 5
+    Final = 5,
+    Placement = 6
 }

@@ -230,7 +230,9 @@ public static class HockeyCompetitionMapper
             tournament.PlayoffSeries.Select(series => ToPlayoffSeriesDto(series, tournament.Matches)).ToList(),
             ToTournamentRulesDto(tournament.TournamentRules),
             tournament.PlayoffSchedule.Select(ToPlayoffScheduleSlotDto).ToList(),
-            CompetitionLogoUrl.ToPublicString(tournament.LogoUrl));
+            CompetitionLogoUrl.ToPublicString(tournament.LogoUrl),
+            tournament.RequireOfficialsToStart,
+            tournament.RequireLineupToStart);
     }
 
     /// <summary>

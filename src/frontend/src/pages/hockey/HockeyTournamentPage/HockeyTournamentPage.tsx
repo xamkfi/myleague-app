@@ -6,12 +6,14 @@ import CompetitionHero from '../../../components/CompetitionHero/CompetitionHero
 import UnderlineTabs from '../../../components/UnderlineTabs/UnderlineTabs';
 import HockeyMatchRow from '../../../components/HockeyMatchRow/HockeyMatchRow';
 import HockeyStandingsTable from '../HockeyLeaguePage/HockeyStandingsTable';
+import TournamentBracket from '../../../components/TournamentBracket/TournamentBracket';
 import { hockeyTournamentService } from '../../../api/hockey/hockeyTournamentService';
 import { hockeyMatchService } from '../../../api/hockey/hockeyMatchService';
 import { hockeyStatisticsService } from '../../../api/hockey/hockeyStatisticsService';
 import { hockeyTeamService } from '../../../api/hockey/hockeyTeamService';
 import type {
   HockeyMatchDto,
+  HockeyPlayoffBracketDto,
   HockeyTeamCompetitionStatisticsDto,
   HockeyTournamentDto,
 } from '../../../types/hockey/hockeyTypes';
@@ -65,18 +67,21 @@ function HockeyTournamentPage() {
   const [teamMarks, setTeamMarks] = useState<Map<string, string | null>>(new Map());
   const [groupStandings, setGroupStandings] = useState<Map<string, HockeyTeamCompetitionStatisticsDto[]>>(new Map());
   const [error, setError] = useState<string | null>(null);
+  const [bracket, setBracket] = useState<HockeyPlayoffBracketDto | null>(null);
 
   useEffect(() => {
     if (!id) {
       return;
     }
     const load = async (): Promise<void> => {
-      const [loaded, matchList, teams] = await Promise.all([
+      const [loaded, matchList, teams, loadedBracket] = await Promise.all([
         hockeyTournamentService.getById(id),
         hockeyMatchService.getByCompetition(id),
         hockeyTeamService.getAll(audience.teamCategory),
+        hockeyTournamentService.getPlayoffBracket(id).catch(() => null),
       ]);
       setTournament(loaded);
+      setBracket(loadedBracket);
       setMatches(matchList);
       setTeamNames(await loadTeamNameMap(teams));
       setTeamLogos(new Map(teams.map((team) => [team.id, team.logoUrl])));
@@ -218,17 +223,32 @@ function HockeyTournamentPage() {
     </div>
   );
 
+  const renderBracket = () =>
+    bracket && bracket.rounds.length > 0 ? (
+      <section className="tournament-page__card">
+        <h2>{t('matchPage.standings.playoffBracket')}</h2>
+        <TournamentBracket
+          bracket={bracket}
+          publicMatchPath={(matchId: string) => `/hockey/match/${matchId}`}
+        />
+      </section>
+    ) : null;
+
   const renderGroups = () => {
     if (sortedGroups.length === 0) {
       return (
-        <div className="tournament-page__card tournament-page__empty">
-          <h3>{t('tournaments.tabGroups')}</h3>
-          <p>{t('hockey.tournaments.noGroups')}</p>
+        <div className="tournament-page__content">
+          {renderBracket()}
+          <div className="tournament-page__card tournament-page__empty">
+            <h3>{t('tournaments.tabGroups')}</h3>
+            <p>{t('hockey.tournaments.noGroups')}</p>
+          </div>
         </div>
       );
     }
     return (
       <div className="tournament-page__content">
+        {renderBracket()}
         {sortedGroups.map((group) => {
           const standings = groupStandings.get(group.id) ?? [];
           return (

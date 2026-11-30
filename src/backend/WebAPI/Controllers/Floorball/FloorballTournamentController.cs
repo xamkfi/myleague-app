@@ -7,6 +7,8 @@ using Application.Common;
 using Application.Features.Floorball.Tournaments.Commands;
 using Application.Features.Floorball.Tournaments.DTOs;
 using Application.Features.Floorball.Tournaments.Queries;
+using Application.Features.Floorball.Matches.DTOs;
+using Domain.Enums.Floorball;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -293,6 +295,7 @@ namespace WebAPI.Controllers.Floorball
         /// Starts the playoff stage of a floorball tournament
         /// </summary>
         /// <param name="competitionId">Tournament ID</param>
+        /// <param name="generateBracket">When false, the playoff stage starts without generated matches and the admin adds them by hand</param>
         /// <returns>Updated tournament details</returns>
         [HttpPost("{competitionId:guid}/start-playoff-stage")]
         [Authorize(Roles = AuthRoles.AdminOnly)]
@@ -300,15 +303,95 @@ namespace WebAPI.Controllers.Floorball
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status500InternalServerError)]
-        public async Task<ActionResult<ApiResponse<FloorballTournamentDto>>> StartTournamentPlayoffStage(Guid competitionId)
+        public async Task<ActionResult<ApiResponse<FloorballTournamentDto>>> StartTournamentPlayoffStage(Guid competitionId, [FromQuery] bool generateBracket = true)
         {
             _logger.LogInformation("Starting playoff stage for floorball tournament with ID: {competitionId}", competitionId);
 
-            StartFloorballTournamentPlayoffStageCommand command = new StartFloorballTournamentPlayoffStageCommand(competitionId);
+            StartFloorballTournamentPlayoffStageCommand command = new StartFloorballTournamentPlayoffStageCommand(competitionId, generateBracket);
             Result<FloorballTournamentDto> result = await _mediator.Send(command);
 
             return HandleResult(result, "Tournament playoff stage started successfully", "Failed to start tournament playoff stage");
         }
+
+        /// <summary>
+        /// Sets what a match of the tournament needs before it can start. Can be changed while the
+        /// tournament is running.
+        /// </summary>
+        /// <param name="competitionId">Tournament ID</param>
+        /// <param name="request">Start requirements</param>
+        /// <returns>Updated tournament details</returns>
+        [HttpPut("{competitionId:guid}/start-requirements")]
+        [Authorize(Roles = AuthRoles.AdminOnly)]
+        [ProducesResponseType(typeof(ApiResponse<FloorballTournamentDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<ApiResponse<FloorballTournamentDto>>> SetStartRequirements(
+            Guid competitionId,
+            [FromBody] TournamentStartRequirementsRequest request)
+        {
+            Result<FloorballTournamentDto> result = await _mediator.Send(
+                new SetFloorballTournamentStartRequirementsCommand(competitionId, request.RequireOfficials, request.RequireLineup));
+
+            return HandleResult(result, "Match start requirements updated successfully", "Failed to update match start requirements");
+        }
+
+        /// <summary>
+        /// Adds a playoff or placement match to the tournament by hand.
+        /// </summary>
+        /// <param name="competitionId">Tournament ID</param>
+        /// <param name="request">Playoff match details</param>
+        /// <returns>The created match</returns>
+        [HttpPost("{competitionId:guid}/playoff-matches")]
+        [Authorize(Roles = AuthRoles.AdminOnly)]
+        [ProducesResponseType(typeof(ApiResponse<FloorballMatchDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<ApiResponse<FloorballMatchDto>>> CreatePlayoffMatch(
+            Guid competitionId,
+            [FromBody] TournamentPlayoffMatchRequest<FloorballPlayoffRound, FloorballPlayoffSlot> request)
+        {
+            Result<FloorballMatchDto> result = await _mediator.Send(
+                new CreateFloorballTournamentPlayoffMatchCommand(competitionId, ToPlayoffMatchInput(request)));
+
+            return HandleResult(result, "Playoff match created successfully", "Failed to create playoff match");
+        }
+
+        /// <summary>
+        /// Changes a playoff or placement match that has not started.
+        /// </summary>
+        /// <param name="competitionId">Tournament ID</param>
+        /// <param name="matchId">Match ID</param>
+        /// <param name="request">Playoff match details</param>
+        /// <returns>The updated match</returns>
+        [HttpPut("{competitionId:guid}/playoff-matches/{matchId:guid}")]
+        [Authorize(Roles = AuthRoles.AdminOnly)]
+        [ProducesResponseType(typeof(ApiResponse<FloorballMatchDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+        public async Task<ActionResult<ApiResponse<FloorballMatchDto>>> UpdatePlayoffMatch(
+            Guid competitionId,
+            Guid matchId,
+            [FromBody] TournamentPlayoffMatchRequest<FloorballPlayoffRound, FloorballPlayoffSlot> request)
+        {
+            Result<FloorballMatchDto> result = await _mediator.Send(
+                new UpdateFloorballTournamentPlayoffMatchCommand(competitionId, matchId, ToPlayoffMatchInput(request)));
+
+            return HandleResult(result, "Playoff match updated successfully", "Failed to update playoff match");
+        }
+
+        private static FloorballPlayoffMatchInput ToPlayoffMatchInput(
+            TournamentPlayoffMatchRequest<FloorballPlayoffRound, FloorballPlayoffSlot> request) =>
+            new FloorballPlayoffMatchInput(
+                request.Round,
+                request.Order,
+                request.HomeTeamId,
+                request.AwayTeamId,
+                request.ScheduledDateTime,
+                request.Venue,
+                request.NextMatchId,
+                request.NextMatchSlot,
+                request.PlacementPosition,
+                request.Label);
 
         /// <summary>
         /// Gets the playoff bracket for a tournament. Returns an empty Rounds list when no

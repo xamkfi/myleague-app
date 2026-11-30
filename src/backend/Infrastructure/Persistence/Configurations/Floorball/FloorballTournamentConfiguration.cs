@@ -44,6 +44,10 @@ namespace MyLeague.Infrastructure.Persistence.Configurations.Floorball
             builder.Property(t => t.ChampionTeamId)
                 .IsRequired(false);
 
+            // The migration sets DEFAULT true so existing tournaments keep the strict requirements.
+            builder.Property(t => t.RequireOfficialsToStart);
+            builder.Property(t => t.RequireLineupToStart);
+
             builder.OwnsOne(t => t.TournamentRules, tr =>
             {
                 tr.OwnsOne(r => r.GroupStageMatchRules, gsm =>

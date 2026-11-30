@@ -149,7 +149,12 @@ public static class FootballMatchMapper
             match.Scorekeepers
                 .Select(s => new MatchPersonDto(s.PersonId, MatchPersonLookup.NameOf(s.PersonId, staffPersonLookup)))
                 .ToList(),
-            missedPenaltyEvents);
+            missedPenaltyEvents,
+            match.PlacementPosition,
+            match.PlayoffLabel,
+            match.IsResultOnly,
+            match.RequiresOfficialsToStart,
+            match.RequiresLineupToStart);
     }
 
     /// <summary>

@@ -729,3 +729,12 @@
   .tm-division-selector__options { flex-direction: column; }
   .tm-action-bar { flex-wrap: wrap; }
 }
+
+/* Playoff size hint under the teams-advancing field of the tournament forms. */
+.tournament-size-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: #6E6D75;
+}

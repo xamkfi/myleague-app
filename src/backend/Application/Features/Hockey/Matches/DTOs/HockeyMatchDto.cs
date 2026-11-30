@@ -5,6 +5,8 @@ namespace Application.Features.Hockey.Matches.DTOs;
 /// <summary>
 /// Summary DTO for a hockey match. <c>RefereeDetails</c> (Id = official ID) and <c>Scorekeepers</c>
 /// (Id = person ID) carry display names, which are empty unless the handler resolved them.
+/// <c>IsResultOnly</c> is true when only the final score was entered. <c>RequiresOfficialsToStart</c>
+/// and <c>RequiresLineupToStart</c> tell the admin UI what the match needs before it can start.
 /// </summary>
 public record HockeyMatchDto(
     Guid Id,
@@ -35,7 +37,12 @@ public record HockeyMatchDto(
     IReadOnlyCollection<HockeyMatchOfficialDto> Officials,
     IReadOnlyCollection<HockeyPeriodScoreDto> PeriodScores,
     IReadOnlyCollection<MatchPersonDto>? RefereeDetails = null,
-    IReadOnlyCollection<MatchPersonDto>? Scorekeepers = null);
+    IReadOnlyCollection<MatchPersonDto>? Scorekeepers = null,
+    int? PlacementPosition = null,
+    string? PlayoffLabel = null,
+    bool IsResultOnly = false,
+    bool RequiresOfficialsToStart = true,
+    bool RequiresLineupToStart = true);
 
 /// <summary>
 /// One side of a hockey match (home/away).

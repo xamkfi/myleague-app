@@ -113,7 +113,8 @@ public class GetTournamentPlayoffBracketHandler
                 FootballPlayoffRound.QuarterFinal,
                 FootballPlayoffRound.SemiFinal,
                 FootballPlayoffRound.ThirdPlaceMatch,
-                FootballPlayoffRound.Final
+                FootballPlayoffRound.Final,
+                FootballPlayoffRound.PlacementGame
             };
 
             List<FootballPlayoffRoundDto> roundDtos = new List<FootballPlayoffRoundDto>();
@@ -121,7 +122,8 @@ public class GetTournamentPlayoffBracketHandler
             {
                 List<FootballMatch> matchesInRound = playoffMatches
                     .Where(m => m.PlayoffRound == round)
-                    .OrderBy(m => m.PlayoffMatchOrder ?? 0)
+                    .OrderBy(m => m.PlacementPosition ?? 0)
+                    .ThenBy(m => m.PlayoffMatchOrder ?? 0)
                     .ToList();
                 if (matchesInRound.Count == 0)
                 {
@@ -148,7 +150,9 @@ public class GetTournamentPlayoffBracketHandler
                         IsHomeFeederResolved: homeFeederResolved,
                         IsAwayFeederResolved: awayFeederResolved,
                         NextMatchId: m.NextMatchId,
-                        NextMatchSlot: m.NextMatchSlot?.ToString()));
+                        NextMatchSlot: m.NextMatchSlot?.ToString(),
+                        PlacementPosition: m.PlacementPosition,
+                        Label: m.PlayoffLabel));
                 }
                 roundDtos.Add(new FootballPlayoffRoundDto(round.ToString(), matchDtos));
             }

@@ -63,7 +63,9 @@ public static class FootballTournamentMapper
             matchCount,
             playoffSlots,
             tournament.TeamCategory,
-            CompetitionLogoUrl.ToPublicString(tournament.LogoUrl));
+            CompetitionLogoUrl.ToPublicString(tournament.LogoUrl),
+            tournament.RequireOfficialsToStart,
+            tournament.RequireLineupToStart);
     }
 
     /// <summary>
