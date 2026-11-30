@@ -186,19 +186,19 @@ public class SaveTournamentPlayoffMatchHandler :
             return $"The tournament already has a {input.Round} match with order {input.Order}.";
         }
 
-        if (input.NextMatchId.HasValue)
+        if (input.NextMatchId is Guid nextMatchId)
         {
-            if (input.NextMatchId.Value == currentMatchId)
+            if (nextMatchId == currentMatchId)
             {
                 return "A match cannot advance into itself.";
             }
-            FloorballMatch? next = matches.FirstOrDefault(m => m.Id == input.NextMatchId.Value);
+            FloorballMatch? next = matches.FirstOrDefault(m => m.Id == nextMatchId);
             if (next == null || next.PlayoffRound == null)
             {
                 return "The next match must be a playoff match of the same tournament.";
             }
             if (matches.Any(m => m.Id != currentMatchId
-                && m.NextMatchId == input.NextMatchId
+                && m.NextMatchId == nextMatchId
                 && m.NextMatchSlot == input.NextMatchSlot))
             {
                 return "Another match already advances into that slot.";

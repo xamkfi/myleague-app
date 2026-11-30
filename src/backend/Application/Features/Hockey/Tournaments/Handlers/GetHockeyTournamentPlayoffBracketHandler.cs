@@ -52,12 +52,10 @@ public class GetHockeyTournamentPlayoffBracketHandler : IRequestHandler<GetHocke
             .ToList();
 
         Dictionary<(Guid MatchId, HockeyTeamSlot Slot), bool> feederResolved = new();
-        foreach (HockeyMatch match in playoffMatches)
+        foreach (HockeyMatch match in playoffMatches.Where(match => match.NextMatchId.HasValue && match.NextMatchSlot.HasValue))
         {
-            if (match.NextMatchId is Guid nextId && match.NextMatchSlot is HockeyTeamSlot slot)
-            {
-                feederResolved[(nextId, slot)] = match.Status is HockeyMatchStatus.Finished or HockeyMatchStatus.Forfeit;
-            }
+            feederResolved[(match.NextMatchId!.Value, match.NextMatchSlot!.Value)] =
+                match.Status is HockeyMatchStatus.Finished or HockeyMatchStatus.Forfeit;
         }
 
         Dictionary<Guid, HockeyTeam> teams = new();

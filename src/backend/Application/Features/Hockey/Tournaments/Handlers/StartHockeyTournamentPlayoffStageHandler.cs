@@ -185,12 +185,9 @@ public class StartHockeyTournamentPlayoffStageHandler : IRequestHandler<StartHoc
         {
             HockeyMatch match = created[planned.Id];
             Guid? nextMatchId = planned.NextMatchId is Guid nextPlannedId ? created[nextPlannedId].Id : null;
-            HockeyTeamSlot? nextSlot = planned.NextSlotIsHome switch
-            {
-                true => HockeyTeamSlot.Home,
-                false => HockeyTeamSlot.Away,
-                null => null
-            };
+            HockeyTeamSlot? nextSlot = planned.NextSlotIsHome.HasValue
+                ? (planned.NextSlotIsHome.Value ? HockeyTeamSlot.Home : HockeyTeamSlot.Away)
+                : null;
             match.SetPlayoffInfo(MapRound(planned), planned.Order, nextMatchId, nextSlot);
 
             if (planned.HomeSeed is int homeSeed)

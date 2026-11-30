@@ -162,13 +162,10 @@ public static class KnockoutBracketPlanner
         List<TTeam> seeds = new List<TTeam>();
         for (int rank = 0; rank < teamsAdvancingPerGroup; rank++)
         {
-            foreach (IReadOnlyList<TTeam> group in groupRankings)
-            {
-                if (rank < group.Count)
-                {
-                    seeds.Add(group[rank]);
-                }
-            }
+            int currentRank = rank;
+            seeds.AddRange(groupRankings
+                .Where(group => currentRank < group.Count)
+                .Select(group => group[currentRank]));
         }
         return seeds;
     }
