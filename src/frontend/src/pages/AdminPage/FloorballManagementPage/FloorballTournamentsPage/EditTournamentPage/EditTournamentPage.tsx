@@ -20,6 +20,9 @@ import AssignTeamsDialog from '../../../../../components/AssignTeamsDialog/Assig
 import TournamentLifecycleBar, { type LifecycleAction, type LifecycleMoreAction } from './components/TournamentLifecycleBar';
 import TournamentLifecycleConfirmModal from './components/TournamentLifecycleConfirmModal';
 import TournamentMatchesTab from './components/TournamentMatchesTab';
+import { tournamentFormatService } from '../../../../../api/common/tournamentFormatService';
+import TournamentStartRequirements from '../../../../../components/admin/TournamentStartRequirements/TournamentStartRequirements';
+import TournamentPlayoffMatchesPanel from '../../../../../components/admin/TournamentPlayoffMatchesPanel/TournamentPlayoffMatchesPanel';
 import '../../FloorballSeasonsPage/EditSeasonPage/EditSeasonPage.scss';
 
 interface PendingTeamRemoval {
@@ -210,9 +213,20 @@ const EditTournamentPage = () => {
   }, [competitionId]);
 
   useEffect(() => {
-    if (activeTab !== 'details') return;
+    if (activeTab !== 'details' && activeTab !== 'matches') return;
     loadTournamentMatches();
   }, [activeTab, loadTournamentMatches, tournament?.tournamentStatus]);
+
+  // Bumped after a playoff match is added by hand, so the paged match table reloads.
+  const [matchesTabVersion, setMatchesTabVersion] = useState<number>(0);
+  const isTournamentClosed: boolean = tournament?.tournamentStatus === 'Completed' || tournament?.tournamentStatus === 'Cancelled';
+  const tournamentTeamOptions = useMemo(
+    () => (tournament?.groups ?? [])
+      .flatMap((group) => group.teams)
+      .filter((team, index, all) => all.findIndex((other) => other.teamId === team.teamId) === index)
+      .map((team) => ({ value: team.teamId, label: team.teamName })),
+    [tournament?.groups],
+  );
 
   // Auto-select first group when tournament loads or when teams tab opens
   useEffect(() => {
@@ -497,7 +511,11 @@ const EditTournamentPage = () => {
     setLifecycleLoading(true);
     setError(null);
     try {
-      await floorballTournamentService[action](competitionId);
+      if (action === 'startPlayoffsWithoutBracket') {
+        await tournamentFormatService.startPlayoffsWithoutBracket('floorball', competitionId);
+      } else {
+        await floorballTournamentService[action](competitionId);
+      }
       await loadTournament();
       await loadTournamentMatches();
       showSuccess(t(`floorball.tournaments.lifecycle.${action}Success`, 'Action completed successfully!'));
@@ -641,6 +659,17 @@ const EditTournamentPage = () => {
                 loading={lifecycleLoading}
                 onAction={handleLifecycleAction}
                 onMoreAction={handleLifecycleMoreAction}
+              />
+
+              <TournamentStartRequirements
+                sport="floorball"
+                tournamentId={tournament.id}
+                requireOfficials={tournament.requireOfficialsToStart ?? true}
+                requireLineup={tournament.requireLineupToStart ?? true}
+                lineupLabelKey="tournamentFormat.startRequirements.requireLineup"
+                disabled={isTournamentClosed}
+                onSaved={(requireOfficials: boolean, requireLineup: boolean): void =>
+                  setTournament((prev) => (prev ? { ...prev, requireOfficialsToStart: requireOfficials, requireLineupToStart: requireLineup } : prev))}
               />
 
               <form onSubmit={handleSubmit} className="edit-season-form">
@@ -797,6 +826,7 @@ const EditTournamentPage = () => {
                       <div className="form-group form-group--indented">
                         <label htmlFor="edit-teamsAdvancingPerGroup">{t('floorball.tournaments.fields.teamsAdvancingPerGroup', 'Teams Advancing Per Group')}</label>
                         <input type="number" id="edit-teamsAdvancingPerGroup" name="teamsAdvancingPerGroup" value={formData.teamsAdvancingPerGroup} onChange={handleInputChange} min={1} max={8} disabled={loading} />
+                        <small className="tournament-size-hint">{t('tournamentFormat.playoffs.sizeHint')}</small>
                       </div>
                       <div className="toggle-container">
                         <label className="toggle-label">{t('floorball.tournaments.fields.hasThirdPlaceMatch', 'Has Third Place Match')}</label>
@@ -1194,8 +1224,25 @@ const EditTournamentPage = () => {
             />
           )}
 
+          {activeTab === 'matches' && tournament.tournamentRules?.hasPlayoffStage && (
+            <TournamentPlayoffMatchesPanel
+              sport="floorball"
+              tournamentId={tournament.id}
+              rounds={['QuarterFinal', 'SemiFinal', 'ThirdPlaceMatch', 'Final', 'PlacementGame']}
+              matches={tournamentMatches}
+              teams={tournamentTeamOptions}
+              defaultVenue={tournament.venue}
+              canEdit={!isTournamentClosed}
+              onChanged={(): void => {
+                void loadTournamentMatches();
+                setMatchesTabVersion((version) => version + 1);
+              }}
+            />
+          )}
+
           {activeTab === 'matches' && (
             <TournamentMatchesTab
+              key={matchesTabVersion}
               tournament={tournament}
               onTournamentUpdated={(updated): void => setTournament(updated)}
             />

@@ -20,6 +20,9 @@ public class HockeyMatchConfiguration : BaseEntityConfiguration<HockeyMatch>
         builder.Property(m => m.PlayoffMatchOrder);
         builder.Property(m => m.NextMatchId);
         builder.Property(m => m.NextMatchSlot).HasConversion<string>();
+        builder.Property(m => m.PlacementPosition);
+        builder.Property(m => m.PlayoffLabel).HasMaxLength(100);
+        builder.Property(m => m.IsResultOnly).IsRequired();
         builder.Property(m => m.ScheduledStartTime).IsRequired();
         builder.Property(m => m.ActualStartTime);
         builder.Property(m => m.ActualEndTime);

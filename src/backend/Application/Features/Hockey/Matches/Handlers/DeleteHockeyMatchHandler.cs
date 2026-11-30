@@ -45,8 +45,9 @@ public class DeleteHockeyMatchHandler : IRequestHandler<DeleteHockeyMatchCommand
 
             bool notStarted = match.Status is HockeyMatchStatus.Scheduled or HockeyMatchStatus.Warmup;
 
-            // Bracket advancement is not rolled back, so a playoff match can only be removed before it starts.
-            if (match.IsPlayoffBracketMatch && !notStarted)
+            // Bracket advancement is not rolled back, so a bracket or series match can only be removed
+            // before it starts. Placement games feed no other match.
+            if ((match.IsChampionshipBracketMatch || match.PlayoffSeriesId is not null) && !notStarted)
                 return Result.Failure("A playoff match that has been started cannot be deleted.");
 
             HockeyMatchDto deletedMatch = HockeyMatchMapper.ToDto(match);

@@ -189,7 +189,16 @@ public static class FloorballMatchMapper
             competitionType,
             MapRefereeDetails(match, staffPersonLookup),
             MapScorekeepers(match, staffPersonLookup),
-            missedPenaltyEvents);
+            missedPenaltyEvents,
+            match.PlayoffRound?.ToString(),
+            match.PlayoffMatchOrder,
+            match.NextMatchId,
+            match.NextMatchSlot?.ToString(),
+            match.PlacementPosition,
+            match.PlayoffLabel,
+            match.IsResultOnly,
+            match.RequiresOfficialsToStart,
+            match.RequiresLineupToStart);
     }
 
     /// <summary>

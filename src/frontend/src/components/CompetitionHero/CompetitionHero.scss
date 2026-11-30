@@ -133,22 +133,25 @@
     padding: map.get($spacing, 'sm');
   }
 
+  // The heading wraps to several lines on a phone; keep the logo beside the title, not mid-block.
   .competition-hero__content {
+    align-items: flex-start;
     gap: map.get($spacing, 'sm');
   }
 
   .competition-hero__mark {
-    width: 52px;
-    height: 52px;
+    width: 44px;
+    height: 44px;
+    border-radius: map.get($border-radius, 'md');
 
     img {
-      width: 36px;
-      height: 36px;
+      width: 32px;
+      height: 32px;
     }
   }
 
   .competition-hero__title {
-    font-size: 1.2rem;
+    font-size: 1.35rem;
     letter-spacing: 0.02em;
   }
 }

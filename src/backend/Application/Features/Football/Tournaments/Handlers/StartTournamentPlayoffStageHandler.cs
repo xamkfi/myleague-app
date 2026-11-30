@@ -66,11 +66,23 @@ public class StartTournamentPlayoffStageHandler : IRequestHandler<StartFootballT
             IEnumerable<FootballMatch> tournamentMatches = await _matchRepository.GetByCompetitionIdAsync(request.CompetitionId);
             List<FootballMatch> matchList = tournamentMatches.ToList();
 
-            // Idempotency: bracket already generated -> no-op, return current state.
-            bool hasPlayoffMatches = matchList.Any(m => m.PlayoffRound != null);
+            // Idempotency: bracket already generated -> no-op, return current state. Placement
+            // games added by hand do not count as a bracket.
+            bool hasPlayoffMatches = matchList.Any(m => m.IsChampionshipBracketMatch);
             if (tournament.TournamentStatus == FootballTournamentStatus.PlayoffStage && hasPlayoffMatches)
             {
                 _logger.LogInformation("Playoff stage already started for tournament {TournamentId}, returning existing bracket", request.CompetitionId);
+                return Result<FootballTournamentDto>.Success(FootballTournamentMapper.ToDto(tournament));
+            }
+
+            // Manual playoffs: only flip the status. The admin adds the matches by hand.
+            if (!request.GenerateBracket || hasPlayoffMatches)
+            {
+                if (tournament.TournamentStatus == FootballTournamentStatus.GroupStage)
+                {
+                    tournament.StartPlayoffStage();
+                    await _unitOfWork.SaveChangesAsync(cancellationToken);
+                }
                 return Result<FootballTournamentDto>.Success(FootballTournamentMapper.ToDto(tournament));
             }
 
@@ -114,7 +126,7 @@ public class StartTournamentPlayoffStageHandler : IRequestHandler<StartFootballT
             IReadOnlyList<PlayoffBracketBuilder.Seed> seeds =
                 PlayoffBracketBuilder.BuildSeedList(groupRankings, teamsAdvancing);
 
-            int expectedSeedCount = teamsAdvancing * orderedGroups.Count;
+            int expectedSeedCount = orderedGroups.Sum(g => Math.Min(teamsAdvancing, g.Teams.Count));
             if (seeds.Count < expectedSeedCount)
             {
                 return Result<FootballTournamentDto>.Failure(
@@ -137,7 +149,8 @@ public class StartTournamentPlayoffStageHandler : IRequestHandler<StartFootballT
                 { FootballPlayoffRound.QuarterFinal, 0 },
                 { FootballPlayoffRound.SemiFinal, 1 },
                 { FootballPlayoffRound.ThirdPlaceMatch, 2 },
-                { FootballPlayoffRound.Final, 2 }
+                { FootballPlayoffRound.Final, 2 },
+                { FootballPlayoffRound.PlacementGame, 2 }
             };
 
             // Index any pre-defined playoff slots saved on the tournament (set via the import or
@@ -265,6 +278,20 @@ public class StartTournamentPlayoffStageHandler : IRequestHandler<StartFootballT
 
         foreach (PlayoffBracketBuilder.PlannedMatch m in ordered)
         {
+            // The third-place match starts with the projected semifinal losers (= the away sides).
+            if (m.Round == FootballPlayoffRound.ThirdPlaceMatch)
+            {
+                List<PlayoffBracketBuilder.PlannedMatch> semifinals = plannedMatches
+                    .Where(p => p.Round == FootballPlayoffRound.SemiFinal)
+                    .OrderBy(p => p.Order)
+                    .ToList();
+                if (semifinals.Count == 2)
+                {
+                    m.HomeTeam ??= semifinals[0].AwayTeam;
+                    m.AwayTeam ??= semifinals[1].AwayTeam;
+                }
+            }
+
             // Propagate this match's "winner" projection (= its higher seed = HomeTeam) to its successor.
             if (m.NextMatchId.HasValue && m.NextMatchSlot.HasValue && m.HomeTeam != null && byId.TryGetValue(m.NextMatchId.Value, out PlayoffBracketBuilder.PlannedMatch? nextMatch))
             {

@@ -61,7 +61,16 @@ public static class HockeyStatisticsCalculationService
         int pkSuccesses = Math.Max(0, pkOpportunities - goalsAgainst.Count(IsPowerPlayGoal));
 
         HockeyMatchTeamStatistics stats = new(match.Id, matchTeamId, matchTeam.TeamId);
-        stats.UpdateScoring(goalsFor.Count, goalsAgainst.Count);
+        if (match.IsResultOnly)
+        {
+            // A result entered without events has no goal events; its score is the only source.
+            int opponentGoals = match.MatchTeams.Where(t => t.Id != matchTeamId).Sum(t => t.Goals);
+            stats.UpdateScoring(matchTeam.Goals, opponentGoals);
+        }
+        else
+        {
+            stats.UpdateScoring(goalsFor.Count, goalsAgainst.Count);
+        }
         stats.UpdateShooting(shotsOnGoal, shots.Count, missed, blocked);
         stats.UpdateGoaltending(saves, shotsAgainstOnGoal);
         stats.UpdateFaceoffs(faceoffsWon.Count, faceoffAttempts);

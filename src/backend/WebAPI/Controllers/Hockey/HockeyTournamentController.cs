@@ -6,6 +6,9 @@ using Application.Features.Hockey.Tournaments.DTOs;
 using Application.Features.Hockey.Tournaments.Queries;
 using Domain.Constants;
 using Domain.Enums.Common;
+using Domain.Enums.Hockey.Competitions;
+using Domain.Enums.Hockey.Matches;
+using Application.Features.Hockey.Matches.DTOs;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -256,17 +259,119 @@ public class HockeyTournamentController : BaseApiController
             "Failed to start hockey tournament group stage");
 
     /// <summary>
-    /// Starts the tournament playoff stage.
+    /// Starts the tournament playoff stage. By default the knockout bracket (2–8 teams, byes for
+    /// the top seeds) is generated from the group standings.
     /// </summary>
+    /// <param name="tournamentId">Tournament ID</param>
+    /// <param name="generateBracket">When false, only the stage changes and the admin adds the playoff matches by hand</param>
+    /// <param name="cancellationToken">Cancellation token</param>
     [Authorize(Roles = AuthRoles.AdminOnly)]
     [HttpPost("{tournamentId:guid}/start-playoff-stage")]
     [ProducesResponseType(typeof(ApiResponse<HockeyTournamentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<ApiResponse<HockeyTournamentDto>>> StartPlayoffStage(Guid tournamentId,
+        [FromQuery] bool generateBracket = true,
         CancellationToken cancellationToken = default) =>
         HandleResult(
-            await _mediator.Send(new StartHockeyTournamentPlayoffStageCommand(tournamentId), cancellationToken),
+            await _mediator.Send(new StartHockeyTournamentPlayoffStageCommand(tournamentId, generateBracket), cancellationToken),
             "Hockey tournament playoff stage started successfully",
             "Failed to start hockey tournament playoff stage");
+
+    /// <summary>
+    /// Sets what a match of the tournament needs before it can start. Can be changed while the
+    /// tournament is running.
+    /// </summary>
+    /// <param name="tournamentId">Tournament ID</param>
+    /// <param name="request">Start requirements</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    [Authorize(Roles = AuthRoles.AdminOnly)]
+    [HttpPut("{tournamentId:guid}/start-requirements")]
+    [ProducesResponseType(typeof(ApiResponse<HockeyTournamentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<HockeyTournamentDto>>> SetStartRequirements(
+        Guid tournamentId,
+        [FromBody] TournamentStartRequirementsRequest request,
+        CancellationToken cancellationToken = default) =>
+        HandleResult(
+            await _mediator.Send(
+                new SetHockeyTournamentStartRequirementsCommand(tournamentId, request.RequireOfficials, request.RequireLineup),
+                cancellationToken),
+            "Match start requirements updated successfully",
+            "Failed to update match start requirements");
+
+    /// <summary>
+    /// Adds a single-game playoff or placement match to the tournament by hand.
+    /// </summary>
+    /// <param name="tournamentId">Tournament ID</param>
+    /// <param name="request">Playoff match details; team ids are hockey team ids</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    [Authorize(Roles = AuthRoles.AdminOnly)]
+    [HttpPost("{tournamentId:guid}/playoff-matches")]
+    [ProducesResponseType(typeof(ApiResponse<HockeyMatchDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<HockeyMatchDto>>> CreatePlayoffMatch(
+        Guid tournamentId,
+        [FromBody] TournamentPlayoffMatchRequest<HockeyPlayoffRound, HockeyTeamSlot> request,
+        CancellationToken cancellationToken = default) =>
+        HandleResult(
+            await _mediator.Send(new CreateHockeyTournamentPlayoffMatchCommand(tournamentId, ToPlayoffMatchInput(request)), cancellationToken),
+            "Playoff match created successfully",
+            "Failed to create playoff match");
+
+    /// <summary>
+    /// Changes a playoff or placement match that has not started.
+    /// </summary>
+    /// <param name="tournamentId">Tournament ID</param>
+    /// <param name="matchId">Match ID</param>
+    /// <param name="request">Playoff match details; team ids are hockey team ids</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    [Authorize(Roles = AuthRoles.AdminOnly)]
+    [HttpPut("{tournamentId:guid}/playoff-matches/{matchId:guid}")]
+    [ProducesResponseType(typeof(ApiResponse<HockeyMatchDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<HockeyMatchDto>>> UpdatePlayoffMatch(
+        Guid tournamentId,
+        Guid matchId,
+        [FromBody] TournamentPlayoffMatchRequest<HockeyPlayoffRound, HockeyTeamSlot> request,
+        CancellationToken cancellationToken = default) =>
+        HandleResult(
+            await _mediator.Send(new UpdateHockeyTournamentPlayoffMatchCommand(tournamentId, matchId, ToPlayoffMatchInput(request)), cancellationToken),
+            "Playoff match updated successfully",
+            "Failed to update playoff match");
+
+    /// <summary>
+    /// Gets the knockout bracket and placement games of the tournament. Best-of series are not included.
+    /// </summary>
+    /// <param name="tournamentId">Tournament ID</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    [HttpGet("{tournamentId:guid}/playoff-bracket")]
+    [ProducesResponseType(typeof(ApiResponse<HockeyPlayoffBracketDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<HockeyPlayoffBracketDto>>> GetPlayoffBracket(
+        Guid tournamentId,
+        CancellationToken cancellationToken = default) =>
+        HandleResult(
+            await _mediator.Send(new GetHockeyTournamentPlayoffBracketQuery(tournamentId), cancellationToken),
+            "Hockey tournament playoff bracket retrieved successfully",
+            "Failed to retrieve hockey tournament playoff bracket");
+
+    private static HockeyPlayoffMatchInput ToPlayoffMatchInput(
+        TournamentPlayoffMatchRequest<HockeyPlayoffRound, HockeyTeamSlot> request) =>
+        new HockeyPlayoffMatchInput(
+            request.Round,
+            request.Order,
+            request.HomeTeamId,
+            request.AwayTeamId,
+            request.ScheduledDateTime,
+            request.Venue,
+            request.NextMatchId,
+            request.NextMatchSlot,
+            request.PlacementPosition,
+            request.Label);
 
     /// <summary>
     /// Advances the tournament to finals.

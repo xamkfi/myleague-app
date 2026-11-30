@@ -10,16 +10,46 @@ import { hockeyMatchService } from '../../../../api/hockey/hockeyMatchService';
 import {
   HOCKEY_TEAM_CATEGORIES,
   type HockeyMatchDto,
+  type HockeyPlayoffBracketDto,
   type HockeyTeamCategory,
   type HockeyTeamDto,
   type HockeyTournamentDto,
 } from '../../../../types/hockey/hockeyTypes';
+import {
+  tournamentFormatService,
+  type TournamentPlayoffMatchRequest,
+} from '../../../../api/common/tournamentFormatService';
+import TournamentBracket from '../../../../components/TournamentBracket/TournamentBracket';
+import PlayoffMatchFormDialog, { type PlayoffFormOption } from '../../../../components/match/PlayoffMatchFormDialog';
+import ConfirmationDialog from '../../../../components/ConfirmationDialog/ConfirmationDialog';
 import { loadClubNameMap, loadTeamNameMap } from '../../../../utils/hockeyLookups';
 import MatchTable from '../MatchManagementPage/components/MatchTable/MatchTable';
 import '../HockeySeasonsPage/EditSeasonPage.scss';
+import './EditTournamentPage.scss';
 
 type TournamentTab = 'details' | 'groups' | 'teams' | 'matches';
 const VALID_TABS: TournamentTab[] = ['details', 'groups', 'teams', 'matches'];
+const PLAYOFF_ROUNDS: string[] = ['QuarterFinal', 'SemiFinal', 'BronzeGame', 'Final', 'PlacementGame'];
+
+/** Single-game playoff or placement match (best-of series matches have their own flow). */
+function isSingleGamePlayoffMatch(match: HockeyMatchDto): boolean {
+  return match.playoffRound != null && !match.playoffSeriesId;
+}
+
+function toPlayoffRequest(match: HockeyMatchDto): TournamentPlayoffMatchRequest {
+  return {
+    round: String(match.playoffRound),
+    order: match.playoffMatchOrder ?? 0,
+    homeTeamId: match.homeTeamId,
+    awayTeamId: match.awayTeamId,
+    scheduledDateTime: match.scheduledStartTime,
+    venue: match.venue,
+    nextMatchId: match.nextMatchId,
+    nextMatchSlot: match.nextMatchSlot === 'Away' ? 'Away' : match.nextMatchSlot === 'Home' ? 'Home' : null,
+    placementPosition: match.placementPosition ?? null,
+    label: match.playoffLabel ?? null,
+  };
+}
 
 function EditHockeyTournamentPage() {
   const { t } = useTranslation();
@@ -64,17 +94,22 @@ function EditHockeyTournamentPage() {
   const [saving, setSaving] = useState(false);
   const [loadingTournament, setLoadingTournament] = useState(true);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [bracket, setBracket] = useState<HockeyPlayoffBracketDto | null>(null);
+  const [playoffDialogMatch, setPlayoffDialogMatch] = useState<HockeyMatchDto | 'new' | null>(null);
+  const [confirmManualPlayoffs, setConfirmManualPlayoffs] = useState<boolean>(false);
 
   const load = useCallback(async (): Promise<void> => {
     if (!competitionId) {
       return;
     }
-    const [loaded, teamList, matchList, clubs] = await Promise.all([
+    const [loaded, teamList, matchList, clubs, loadedBracket] = await Promise.all([
       hockeyTournamentService.getById(competitionId, true),
       hockeyTeamService.getAll(),
       hockeyMatchService.getByCompetition(competitionId, true).catch(() => [] as HockeyMatchDto[]),
       loadClubNameMap().catch(() => new Map<string, string>()),
+      hockeyTournamentService.getPlayoffBracket(competitionId).catch(() => null),
     ]);
+    setBracket(loadedBracket);
     setTournament(loaded);
     setTeams(teamList);
     setTeamNames(await loadTeamNameMap(teamList));
@@ -171,6 +206,34 @@ function EditHockeyTournamentPage() {
       </PageTemplate>
     );
   }
+
+  const playoffMatches: HockeyMatchDto[] = matches.filter(isSingleGamePlayoffMatch);
+  const editablePlayoffMatches: HockeyMatchDto[] = playoffMatches.filter(
+    (match) => match.status === 'Scheduled' || match.status === 'Warmup',
+  );
+  const describeMatch = (match: HockeyMatchDto): string => {
+    const tbd: string = t('tournamentFormat.playoffs.manual.teamTbd');
+    const home: string = (match.homeTeamId ? teamNames.get(match.homeTeamId) : undefined) ?? tbd;
+    const away: string = (match.awayTeamId ? teamNames.get(match.awayTeamId) : undefined) ?? tbd;
+    const round: string = t(`tournamentFormat.playoffs.rounds.${String(match.playoffRound)}`);
+    return `${match.playoffLabel ?? `${round} ${(match.playoffMatchOrder ?? 0) + 1}`}: ${home} – ${away}`;
+  };
+  const playoffTeamOptions: PlayoffFormOption[] = (tournament?.teams ?? [])
+    .map((member) => ({ value: member.teamId, label: teamNames.get(member.teamId) ?? member.teamId }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const savePlayoffMatch = async (request: TournamentPlayoffMatchRequest): Promise<void> => {
+    if (!tournament) {
+      return;
+    }
+    if (playoffDialogMatch && playoffDialogMatch !== 'new') {
+      await tournamentFormatService.updatePlayoffMatch<HockeyMatchDto>('hockey', tournament.id, playoffDialogMatch.id, request);
+    } else {
+      await tournamentFormatService.createPlayoffMatch<HockeyMatchDto>('hockey', tournament.id, request);
+    }
+    await load();
+    setSuccessMessage(t('tournamentFormat.playoffs.manual.saved'));
+    window.setTimeout(() => setSuccessMessage(null), 2000);
+  };
 
   const openMatch = (match: HockeyMatchDto): void => {
     navigate(`/admin/hockey/matches/manage/${match.id}?returnTo=${encodeURIComponent(`/admin/hockey/tournaments/${tournament.id}/edit?tab=matches`)}`);
@@ -270,6 +333,44 @@ function EditHockeyTournamentPage() {
                 </div>
               </div>
               <div className="form-section">
+                <h3 className="form-section__title"><i className="fas fa-play-circle"></i> {t('tournamentFormat.startRequirements.title')}</h3>
+                <p className="form-hint">{t('tournamentFormat.startRequirements.hint')}</p>
+                <div className="form-group form-group--checkbox">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={tournament.requireOfficialsToStart !== false}
+                      disabled={saving}
+                      onChange={(event) => void run(
+                        () => tournamentFormatService.setStartRequirements<HockeyTournamentDto>('hockey', tournament.id, {
+                          requireOfficials: event.target.checked,
+                          requireLineup: tournament.requireLineupToStart !== false,
+                        }),
+                        t('tournamentFormat.startRequirements.saved'),
+                      )}
+                    />
+                    {' '}{t('tournamentFormat.startRequirements.requireOfficials')}
+                  </label>
+                </div>
+                <div className="form-group form-group--checkbox">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={tournament.requireLineupToStart !== false}
+                      disabled={saving}
+                      onChange={(event) => void run(
+                        () => tournamentFormatService.setStartRequirements<HockeyTournamentDto>('hockey', tournament.id, {
+                          requireOfficials: tournament.requireOfficialsToStart !== false,
+                          requireLineup: event.target.checked,
+                        }),
+                        t('tournamentFormat.startRequirements.saved'),
+                      )}
+                    />
+                    {' '}{t('tournamentFormat.startRequirements.requireLineup')}
+                  </label>
+                </div>
+              </div>
+              <div className="form-section">
                 <h3 className="form-section__title"><i className="fas fa-flag"></i> {t('hockey.seasons.lifecycle', 'Lifecycle')}</h3>
                 <p className="form-hint">{tournament.status} / {tournament.currentStage}</p>
                 <div className="form-actions" style={{ justifyContent: 'flex-start', flexWrap: 'wrap' }}>
@@ -278,8 +379,10 @@ function EditHockeyTournamentPage() {
                   <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => void run(() => hockeyTournamentService.activate(tournament.id))}>{t('hockey.tournaments.activate', 'Activate')}</button>
                   <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => void run(() => hockeyTournamentService.startGroupStage(tournament.id))}>{t('hockey.tournaments.startGroupStage', 'Start group stage')}</button>
                   <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => void run(() => hockeyTournamentService.startPlayoffStage(tournament.id))}>{t('hockey.tournaments.startPlayoffs', 'Start playoffs')}</button>
+                  <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setConfirmManualPlayoffs(true)}>{t('tournamentFormat.playoffs.startWithoutGenerating')}</button>
                   <button type="button" className="btn btn-primary" disabled={saving} onClick={() => void run(() => hockeyTournamentService.complete(tournament.id))}>{t('hockey.tournaments.complete', 'Complete')}</button>
                 </div>
+                <p className="form-hint">{t('tournamentFormat.playoffs.sizeHint')}</p>
               </div>
               <div className="form-actions">
                 <button type="button" className="btn btn-secondary" onClick={() => navigate('/admin/hockey/tournaments')} disabled={saving}>{t('common.cancel', 'Cancel')}</button>
@@ -628,6 +731,45 @@ function EditHockeyTournamentPage() {
           {activeTab === 'matches' && (
             <div>
               <ErrorPopup message={error} />
+              <div className="form-section">
+                <div className="form-actions" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3 className="form-section__title">
+                    <i className="fas fa-sitemap"></i> {t('matchPage.standings.playoffBracket')}
+                  </h3>
+                  <button type="button" className="btn btn-primary" disabled={saving} onClick={() => setPlayoffDialogMatch('new')}>
+                    <i className="fas fa-plus"></i> {t('tournamentFormat.playoffs.manual.add')}
+                  </button>
+                </div>
+                {bracket && bracket.rounds.length > 0 ? (
+                  <TournamentBracket
+                    bracket={bracket}
+                    compact
+                    linkMode="admin"
+                    adminMatchPath={(matchId: string) => `/admin/hockey/matches/manage/${matchId}`}
+                    adminReturnTo={`/admin/hockey/tournaments/${tournament.id}/edit?tab=matches`}
+                    onAssignTeams={(matchId: string) => {
+                      const target: HockeyMatchDto | undefined = editablePlayoffMatches.find((item) => item.id === matchId);
+                      if (target) {
+                        setPlayoffDialogMatch(target);
+                      }
+                    }}
+                  />
+                ) : (
+                  <p className="form-hint">{t('tournamentFormat.playoffs.manual.empty')}</p>
+                )}
+                {editablePlayoffMatches.length > 0 && (
+                  <ul className="hockey-playoff-edit-list">
+                    {editablePlayoffMatches.map((match) => (
+                      <li key={match.id}>
+                        <span>{describeMatch(match)}</span>
+                        <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setPlayoffDialogMatch(match)}>
+                          <i className="fas fa-edit"></i> {t('tournamentFormat.playoffs.manual.edit')}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
               <MatchTable
                 matches={matches}
                 teamNames={teamNames}
@@ -643,6 +785,33 @@ function EditHockeyTournamentPage() {
               />
             </div>
           )}
+          {playoffDialogMatch && (
+            <PlayoffMatchFormDialog
+              rounds={PLAYOFF_ROUNDS}
+              teams={playoffTeamOptions}
+              nextMatches={playoffMatches
+                .filter((match) => playoffDialogMatch === 'new' || match.id !== playoffDialogMatch.id)
+                .map((match) => ({ value: match.id, label: describeMatch(match) }))}
+              initial={playoffDialogMatch === 'new' ? undefined : toPlayoffRequest(playoffDialogMatch)}
+              defaultVenue={tournament.venue}
+              onSubmit={savePlayoffMatch}
+              onClose={() => setPlayoffDialogMatch(null)}
+            />
+          )}
+          <ConfirmationDialog
+            isOpen={confirmManualPlayoffs}
+            icon="fas fa-sitemap"
+            title={t('tournamentFormat.playoffs.startWithoutGenerating')}
+            message={t('tournamentFormat.playoffs.startWithoutGeneratingHint')}
+            confirmText={t('tournamentFormat.playoffs.startWithoutGenerating')}
+            cancelText={t('common.cancel', 'Cancel')}
+            isLoading={saving}
+            onConfirm={() => {
+              setConfirmManualPlayoffs(false);
+              void run(() => tournamentFormatService.startPlayoffsWithoutBracket<HockeyTournamentDto>('hockey', tournament.id));
+            }}
+            onCancel={() => setConfirmManualPlayoffs(false)}
+          />
         </div>
       </div>
     </PageTemplate>

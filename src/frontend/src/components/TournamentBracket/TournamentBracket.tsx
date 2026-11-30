@@ -2,16 +2,25 @@ import { useMemo, type KeyboardEvent, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import type {
-  FloorballPlayoffBracketDto,
   FloorballPlayoffMatchDto,
-  FloorballPlayoffRoundDto,
-  FloorballPlayoffRoundKey,
   FloorballPlayoffTeamDto
 } from '../../types/floorball/tournamentTypes';
 import './TournamentBracket.scss';
 
+/** One round of any sport's bracket. Hockey adds Qualification, RoundOf16 and BronzeGame. */
+export interface BracketRoundView {
+  round: string;
+  matches: FloorballPlayoffMatchDto[];
+}
+
+/** Bracket shape shared by the floorball, football and hockey bracket endpoints. */
+export interface BracketView {
+  champion: FloorballPlayoffTeamDto | null;
+  rounds: BracketRoundView[];
+}
+
 interface TournamentBracketProps {
-  bracket: FloorballPlayoffBracketDto;
+  bracket: BracketView;
   /**
    * Compact mode trims the card padding and font sizes so the bracket fits inside narrower
    * containers (e.g. the admin EditTournamentPage right column). Optional.
@@ -37,14 +46,23 @@ interface TournamentBracketProps {
    * over the bracket without navigating away. When omitted the affordance is hidden.
    */
   onAssignTeams?: (matchId: string) => void;
+  /** Admin match path for a match id. Defaults to the floorball manage-match view. */
+  adminMatchPath?: (matchId: string) => string;
+  /** Public match path for a match id. Defaults to `/match/{id}`. */
+  publicMatchPath?: (matchId: string) => string;
 }
 
-const ROUND_DISPLAY_ORDER: FloorballPlayoffRoundKey[] = [
+const ROUND_DISPLAY_ORDER: string[] = [
+  'Qualification',
+  'RoundOf16',
   'QuarterFinal',
   'SemiFinal',
   'ThirdPlaceMatch',
+  'BronzeGame',
   'Final'
 ];
+
+const PLACEMENT_ROUND = 'PlacementGame';
 
 function formatScheduledDateTime(iso: string): string {
   const date = new Date(iso);
@@ -58,12 +76,13 @@ function formatScheduledDateTime(iso: string): string {
 }
 
 function isCompleted(status: string): boolean {
-  return status.toLowerCase() === 'completed';
+  const normalized = status.toLowerCase();
+  return normalized === 'completed' || normalized === 'finished' || normalized === 'forfeit';
 }
 
 function isInProgress(status: string): boolean {
   const normalized = status.toLowerCase();
-  return normalized === 'inprogress' || normalized === 'live' || normalized === 'paused';
+  return ['inprogress', 'live', 'paused', 'warmup', 'intermission', 'overtime', 'shootout'].includes(normalized);
 }
 
 interface TeamSlotProps {
@@ -112,7 +131,9 @@ function TeamSlot({ team, resolved, score, isWinner, tbdLabel }: TeamSlotProps):
 
 interface MatchCardProps {
   match: FloorballPlayoffMatchDto;
-  roundKey: FloorballPlayoffRoundKey;
+  roundKey: string;
+  /** Title shown above the teams, for example "Match for 5th place". */
+  title?: string;
   onSelect: (matchId: string) => void;
   tbdLabel: string;
   notStartedLabel: string;
@@ -130,6 +151,7 @@ interface MatchCardProps {
 function MatchCard({
   match,
   roundKey,
+  title,
   onSelect,
   tbdLabel,
   notStartedLabel,
@@ -161,7 +183,7 @@ function MatchCard({
 
   return (
     <div
-      className={`tournament-bracket__match${completed ? ' tournament-bracket__match--completed' : ''}${live ? ' tournament-bracket__match--live' : ''}${roundKey === 'ThirdPlaceMatch' ? ' tournament-bracket__match--bronze' : ''}`}
+      className={`tournament-bracket__match${completed ? ' tournament-bracket__match--completed' : ''}${live ? ' tournament-bracket__match--live' : ''}${roundKey === 'ThirdPlaceMatch' || roundKey === 'BronzeGame' ? ' tournament-bracket__match--bronze' : ''}`}
       role="button"
       tabIndex={0}
       onClick={handleClick}
@@ -198,6 +220,7 @@ function MatchCard({
           </button>
         )}
       </div>
+      {title && <div className="tournament-bracket__match-title">{title}</div>}
       <TeamSlot
         team={match.homeTeam}
         resolved={match.isHomeFeederResolved}
@@ -222,30 +245,43 @@ function MatchCard({
   );
 }
 
-export default function TournamentBracket({ bracket, compact = false, linkMode = 'public', adminReturnTo, onAssignTeams }: TournamentBracketProps): ReactElement {
+export default function TournamentBracket({
+  bracket,
+  compact = false,
+  linkMode = 'public',
+  adminReturnTo,
+  onAssignTeams,
+  adminMatchPath,
+  publicMatchPath
+}: TournamentBracketProps): ReactElement {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
-  const orderedRounds = useMemo<FloorballPlayoffRoundDto[]>(() => {
-    const roundMap = new Map<FloorballPlayoffRoundKey, FloorballPlayoffRoundDto>();
+  const orderedRounds = useMemo<BracketRoundView[]>(() => {
+    const roundMap = new Map<string, BracketRoundView>();
     bracket.rounds.forEach((r) => {
       roundMap.set(r.round, r);
     });
     return ROUND_DISPLAY_ORDER
       .map((key) => roundMap.get(key))
-      .filter((r): r is FloorballPlayoffRoundDto => r !== undefined);
+      .filter((r): r is BracketRoundView => r !== undefined);
   }, [bracket.rounds]);
+
+  const placementMatches = useMemo<FloorballPlayoffMatchDto[]>(
+    () => bracket.rounds.find((r) => r.round === PLACEMENT_ROUND)?.matches ?? [],
+    [bracket.rounds]
+  );
 
   const handleSelectMatch = (matchId: string): void => {
     if (linkMode === 'admin') {
-      const base: string = `/admin/floorball/matches/manage/${matchId}`;
+      const base: string = adminMatchPath ? adminMatchPath(matchId) : `/admin/floorball/matches/manage/${matchId}`;
       const target: string = adminReturnTo
         ? `${base}?returnTo=${encodeURIComponent(adminReturnTo)}`
         : base;
       navigate(target);
       return;
     }
-    navigate(`/match/${matchId}`);
+    navigate(publicMatchPath ? publicMatchPath(matchId) : `/match/${matchId}`);
   };
 
   const tbdLabel = t('tournaments.playoffs.tbd', 'TBD');
@@ -254,7 +290,7 @@ export default function TournamentBracket({ bracket, compact = false, linkMode =
   const completedLabel = t('tournaments.playoffs.statusCompleted', 'Päättynyt');
   const assignTeamsLabel = t('floorball.matches.assignTeams.action', 'Aseta joukkueet');
 
-  if (orderedRounds.length === 0) {
+  if (orderedRounds.length === 0 && placementMatches.length === 0) {
     return (
       <div className="tournament-bracket tournament-bracket--empty">
         <p>{t('tournaments.playoffs.empty', 'Pudotuspelikaaviota ei ole vielä luotu.')}</p>
@@ -262,12 +298,12 @@ export default function TournamentBracket({ bracket, compact = false, linkMode =
     );
   }
 
-  const roundLabels: Record<FloorballPlayoffRoundKey, string> = {
-    QuarterFinal: t('tournaments.playoffs.rounds.quarterfinal', 'Puolivälierä'),
-    SemiFinal: t('tournaments.playoffs.rounds.semifinal', 'Välierä'),
-    ThirdPlaceMatch: t('tournaments.playoffs.rounds.thirdPlace', 'Pronssiottelu'),
-    Final: t('tournaments.playoffs.rounds.final', 'Finaali')
-  };
+  const roundLabel = (round: string): string => t(`tournamentFormat.playoffs.rounds.${round}`);
+  const placementTitle = (match: FloorballPlayoffMatchDto): string | undefined =>
+    match.label
+      ?? (match.placementPosition != null
+        ? t('tournamentFormat.playoffs.placementFor', { position: match.placementPosition })
+        : undefined);
 
   return (
     <div className={`tournament-bracket${compact ? ' tournament-bracket--compact' : ''}`}>
@@ -297,7 +333,7 @@ export default function TournamentBracket({ bracket, compact = false, linkMode =
           {orderedRounds.map((round) => (
             <section key={round.round} className={`tournament-bracket__round tournament-bracket__round--${round.round.toLowerCase()}`}>
               <header className="tournament-bracket__round-header">
-                <h3>{roundLabels[round.round]}</h3>
+                <h3>{roundLabel(round.round)}</h3>
               </header>
               <div className="tournament-bracket__round-matches">
                 {round.matches.map((match) => (
@@ -305,6 +341,7 @@ export default function TournamentBracket({ bracket, compact = false, linkMode =
                     key={match.matchId}
                     match={match}
                     roundKey={round.round}
+                    title={match.label ?? undefined}
                     onSelect={handleSelectMatch}
                     tbdLabel={tbdLabel}
                     notStartedLabel={notStartedLabel}
@@ -319,6 +356,31 @@ export default function TournamentBracket({ bracket, compact = false, linkMode =
           ))}
         </div>
       </div>
+
+      {placementMatches.length > 0 && (
+        <section className="tournament-bracket__placement">
+          <header className="tournament-bracket__round-header">
+            <h3>{t('tournamentFormat.playoffs.placementGames')}</h3>
+          </header>
+          <div className="tournament-bracket__placement-matches">
+            {placementMatches.map((match) => (
+              <MatchCard
+                key={match.matchId}
+                match={match}
+                roundKey={PLACEMENT_ROUND}
+                title={placementTitle(match)}
+                onSelect={handleSelectMatch}
+                tbdLabel={tbdLabel}
+                notStartedLabel={notStartedLabel}
+                liveLabel={liveLabel}
+                completedLabel={completedLabel}
+                onAssignTeams={linkMode === 'admin' ? onAssignTeams : undefined}
+                assignTeamsLabel={assignTeamsLabel}
+              />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

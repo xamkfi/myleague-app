@@ -193,6 +193,16 @@ namespace MyLeague.Infrastructure.Persistence.Configurations.Floorball
                 .HasConversion<int?>()
                 .IsRequired(false);
 
+            builder.Property(m => m.PlacementPosition)
+                .IsRequired(false);
+
+            builder.Property(m => m.PlayoffLabel)
+                .HasMaxLength(100)
+                .IsRequired(false);
+
+            builder.Property(m => m.IsResultOnly)
+                .IsRequired();
+
             // NextMatch is a self-reference inside the bracket. We don't expose a navigation property
             // to keep the entity lean — the application layer fetches the next match by id when needed.
             // Use Restrict to avoid cascade-delete cycles.

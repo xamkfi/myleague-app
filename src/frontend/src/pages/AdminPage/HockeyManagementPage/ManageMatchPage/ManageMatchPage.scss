@@ -247,3 +247,34 @@
     gap: 12px;
   }
 }
+
+.manage-match-final-result {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.manage-match-final-result__badge {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: $color-neutral-light-grey;
+  color: $color-text-primary;
+}
+
+.manage-match-final-result__button {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid $color-neutral-medium-grey;
+  background: $color-neutral-white;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}

@@ -47,6 +47,45 @@ public class FootballMatch : BaseEntity
     public Guid? NextMatchId { get; private set; }
     public FootballPlayoffSlot? NextMatchSlot { get; private set; }
 
+    /// <summary>
+    /// Gets the placing a placement game decides (for example 5 for the match for 5th place).
+    /// </summary>
+    public int? PlacementPosition { get; private set; }
+
+    /// <summary>
+    /// Gets an optional label shown for a playoff or placement match.
+    /// </summary>
+    public string? PlayoffLabel { get; private set; }
+
+    /// <summary>
+    /// Gets whether the final result was entered without match events.
+    /// </summary>
+    public bool IsResultOnly { get; private set; }
+
+    /// <summary>
+    /// Gets whether this match is part of the championship bracket (quarterfinal, semifinal,
+    /// third-place match or final). Placement games are not.
+    /// </summary>
+    public bool IsChampionshipBracketMatch =>
+        PlayoffRound is FootballPlayoffRound.QuarterFinal
+            or FootballPlayoffRound.SemiFinal
+            or FootballPlayoffRound.ThirdPlaceMatch
+            or FootballPlayoffRound.Final;
+
+    /// <summary>
+    /// Gets whether the match needs at least one official before it can start: the match rules
+    /// ask for it and, in a tournament, the tournament has not turned it off.
+    /// </summary>
+    public bool RequiresOfficialsToStart =>
+        MatchRules.RequireOfficialsToStart
+        && (Competition is not FootballTournament tournament || tournament.RequireOfficialsToStart);
+
+    /// <summary>
+    /// Gets whether the match needs a ready lineup for both teams before it can start. Tournaments
+    /// can turn this off; other competitions always require it.
+    /// </summary>
+    public bool RequiresLineupToStart => Competition is not FootballTournament tournament || tournament.RequireLineupToStart;
+
     public IReadOnlyCollection<FootballReferee> Officials => _officials.AsReadOnly();
     private readonly List<FootballReferee> _officials = new();
 
@@ -198,11 +237,14 @@ public class FootballMatch : BaseEntity
         if (HomeTeamId is null || AwayTeamId is null)
             throw new InvalidOperationException("Cannot start a match until both teams have been assigned.");
 
-        if (MatchRules.RequireOfficialsToStart && _officials.Count == 0)
+        if (RequiresOfficialsToStart && _officials.Count == 0)
             throw new InvalidOperationException("Cannot start a match without officials.");
 
-        EnsureLineupReady(HomeTeamId.Value, "home");
-        EnsureLineupReady(AwayTeamId.Value, "away");
+        if (RequiresLineupToStart)
+        {
+            EnsureLineupReady(HomeTeamId.Value, "home");
+            EnsureLineupReady(AwayTeamId.Value, "away");
+        }
 
         Status = FootballMatchStatus.InProgress;
     }
@@ -597,6 +639,84 @@ public class FootballMatch : BaseEntity
         if (PlayoffRound != null && HomeScore == AwayScore)
             throw new InvalidOperationException("Playoff matches cannot end in a draw. Record extra time or a penalty shootout result first.");
 
+        FinishCompletion();
+    }
+
+    /// <summary>
+    /// Completes the match with a final score and no events. Used when only the result is known,
+    /// so the match does not need to be started, and no lineups or officials are needed. The halves
+    /// stay 0-0; an extra time or penalty shootout decision adds that period with the one deciding goal.
+    /// </summary>
+    /// <param name="homeGoals">Home team goals.</param>
+    /// <param name="awayGoals">Away team goals.</param>
+    /// <param name="decision">How the match was decided (overtime means extra time, shootout means penalties).</param>
+    /// <exception cref="InvalidOperationException">Thrown when the match state or the score does not allow it.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when a goal count is negative.</exception>
+    public void EnterFinalResult(int homeGoals, int awayGoals, MatchDecision decision)
+    {
+        if (Status is not (FootballMatchStatus.Scheduled or FootballMatchStatus.InProgress or FootballMatchStatus.Postponed))
+            throw new InvalidOperationException($"Cannot enter a final result when match status is {Status}.");
+        if (HomeTeamId is null || AwayTeamId is null)
+            throw new InvalidOperationException("Both teams must be set before the result can be entered.");
+        if (homeGoals < 0)
+            throw new ArgumentOutOfRangeException(nameof(homeGoals), "Goals cannot be negative.");
+        if (awayGoals < 0)
+            throw new ArgumentOutOfRangeException(nameof(awayGoals), "Goals cannot be negative.");
+        if (_events.Count > 0)
+            throw new InvalidOperationException("The match already has events. Record the rest of the match with events, or delete them first.");
+
+        bool isDraw = homeGoals == awayGoals;
+        switch (decision)
+        {
+            case MatchDecision.Regulation:
+                if (isDraw && PlayoffRound != null)
+                    throw new InvalidOperationException("Playoff matches cannot end in a draw.");
+                break;
+            case MatchDecision.Overtime:
+                if (!MatchRules.AllowExtraTime)
+                    throw new InvalidOperationException("Extra time is not allowed by the match rules.");
+                if (isDraw)
+                    throw new InvalidOperationException("A match decided in extra time cannot end in a draw.");
+                break;
+            case MatchDecision.Shootout:
+                if (!MatchRules.AllowPenaltyShootout)
+                    throw new InvalidOperationException("Penalty shootout is not allowed by the match rules.");
+                if (Math.Abs(homeGoals - awayGoals) != 1)
+                    throw new InvalidOperationException("A match decided in a penalty shootout must end with a one-goal difference.");
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(decision), decision, "Unknown match decision.");
+        }
+
+        _periodScores.RemoveAll(ps => ps.PeriodNumber > MatchRules.NumberOfHalves);
+        WentToExtraTime = decision is MatchDecision.Overtime or MatchDecision.Shootout;
+        WentToPenaltyShootout = decision == MatchDecision.Shootout;
+        HomeScore = homeGoals;
+        AwayScore = awayGoals;
+        IsResultOnly = true;
+
+        if (decision == MatchDecision.Shootout)
+        {
+            for (int i = 0; i < MatchRules.ExtraTimeHalfCount; i++)
+                EnsurePeriodScore(MatchRules.ExtraTimeStartPeriodNumber + i);
+            EnsurePeriodScore(MatchRules.PenaltyShootoutPeriodNumber);
+            FootballPeriodScore deciding = _periodScores.First(ps => ps.PeriodNumber == MatchRules.PenaltyShootoutPeriodNumber);
+            if (homeGoals > awayGoals)
+                deciding.IncrementHomeScore();
+            else
+                deciding.IncrementAwayScore();
+        }
+        else if (decision == MatchDecision.Overtime)
+        {
+            for (int i = 0; i < MatchRules.ExtraTimeHalfCount; i++)
+                EnsurePeriodScore(MatchRules.ExtraTimeStartPeriodNumber + i);
+        }
+
+        FinishCompletion();
+    }
+
+    private void FinishCompletion()
+    {
         Status = FootballMatchStatus.Completed;
         foreach (FootballReferee referee in _officials)
             referee.RecordMatchOfficiated();
@@ -643,7 +763,29 @@ public class FootballMatch : BaseEntity
     {
         if (Status != FootballMatchStatus.Completed)
             throw new InvalidOperationException($"Can only reopen a completed match. Current status: {Status}.");
+
+        if (IsResultOnly)
+        {
+            // A result entered without events has nothing to continue from: start again at 0-0.
+            ClearResultOnly();
+        }
+
         Status = FootballMatchStatus.InProgress;
+    }
+
+    /// <summary>
+    /// Clears a final result that was entered without events, back to 0-0 with open halves.
+    /// </summary>
+    private void ClearResultOnly()
+    {
+        HomeScore = 0;
+        AwayScore = 0;
+        WentToExtraTime = false;
+        WentToPenaltyShootout = false;
+        IsResultOnly = false;
+        _periodScores.RemoveAll(ps => ps.PeriodNumber > MatchRules.NumberOfHalves);
+        foreach (FootballPeriodScore periodScore in _periodScores)
+            periodScore.Reopen();
     }
 
     public FootballGoal DeleteGoalEvent(Guid goalEventId)
@@ -767,18 +909,43 @@ public class FootballMatch : BaseEntity
         FootballPlayoffRound round,
         int matchOrder,
         Guid? nextMatchId,
-        FootballPlayoffSlot? nextMatchSlot)
+        FootballPlayoffSlot? nextMatchSlot,
+        int? placementPosition = null,
+        string? label = null)
     {
+        if (round == FootballPlayoffRound.None)
+            throw new ArgumentException("A playoff match needs a round.", nameof(round));
         if (matchOrder < 0)
             throw new ArgumentOutOfRangeException(nameof(matchOrder), "Playoff match order must be non-negative.");
         if (nextMatchId.HasValue != nextMatchSlot.HasValue)
             throw new ArgumentException("NextMatchId and NextMatchSlot must be provided together.");
+        if (nextMatchId.HasValue && nextMatchId.Value == Id)
+            throw new ArgumentException("A match cannot advance into itself.", nameof(nextMatchId));
+        if (placementPosition.HasValue && round != FootballPlayoffRound.PlacementGame)
+            throw new ArgumentException("Only a placement game has a placing.", nameof(placementPosition));
+        if (placementPosition is < 1)
+            throw new ArgumentOutOfRangeException(nameof(placementPosition), "The placing must be at least 1.");
+        string? trimmedLabel = string.IsNullOrWhiteSpace(label) ? null : label.Trim();
+        if (trimmedLabel is { Length: > 100 })
+            throw new ArgumentException("The label can be at most 100 characters.", nameof(label));
 
         PlayoffRound = round;
         PlayoffMatchOrder = matchOrder;
         NextMatchId = nextMatchId;
         NextMatchSlot = nextMatchSlot;
+        PlacementPosition = placementPosition;
+        PlayoffLabel = trimmedLabel;
         TournamentStage = MapRoundToStage(round);
+        TournamentGroupId = null;
+    }
+
+    /// <summary>
+    /// Removes the link to the match the winner advances to, for example when that match is deleted.
+    /// </summary>
+    public void UnlinkNextMatch()
+    {
+        NextMatchId = null;
+        NextMatchSlot = null;
     }
 
     public void AssignTeam(FootballPlayoffSlot slot, FootballTeam? team)
@@ -830,6 +997,7 @@ public class FootballMatch : BaseEntity
             FootballPlayoffRound.SemiFinal => FootballTournamentStage.Semifinal,
             FootballPlayoffRound.ThirdPlaceMatch => FootballTournamentStage.ThirdPlace,
             FootballPlayoffRound.Final => FootballTournamentStage.Final,
+            FootballPlayoffRound.PlacementGame => FootballTournamentStage.Placement,
             _ => FootballTournamentStage.None
         };
 

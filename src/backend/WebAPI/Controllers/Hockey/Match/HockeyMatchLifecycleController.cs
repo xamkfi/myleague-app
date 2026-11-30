@@ -189,6 +189,26 @@ public class HockeyMatchLifecycleController : BaseApiController
     }
 
     /// <summary>
+    /// Finishes a hockey match with only its final result, without events. The match does not need
+    /// to be started, and no players, goalies or officials are needed.
+    /// </summary>
+    [Authorize(Roles = AuthRoles.MatchOperators)]
+    [HttpPut("{matchId:guid}/final-result")]
+    [ProducesResponseType(typeof(ApiResponse<HockeyMatchDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<HockeyMatchDto>>> EnterFinalResult(
+        Guid matchId,
+        [FromBody] EnterMatchFinalResultRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        Result<HockeyMatchDto> result = await _mediator.Send(
+            new EnterHockeyMatchFinalResultCommand(matchId, request.HomeGoals, request.AwayGoals, request.Decision),
+            cancellationToken);
+        return HandleResult(result, "Final result entered successfully", "Failed to enter final result");
+    }
+
+    /// <summary>
     /// Corrects goals for one match side.
     /// </summary>
     [Authorize(Roles = AuthRoles.MatchOperators)]

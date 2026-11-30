@@ -18,6 +18,16 @@ public class HockeyTournament : HockeyCompetition
     public HockeyTournamentRules TournamentRules { get; private set; } = null!;
     public Guid? ChampionCompetitionTeamId { get; private set; }
 
+    /// <summary>
+    /// Gets whether a match must have officials before it can start. The admin UI enforces it.
+    /// </summary>
+    public bool RequireOfficialsToStart { get; private set; } = true;
+
+    /// <summary>
+    /// Gets whether a match must have both goalies before it can start. The admin UI enforces it.
+    /// </summary>
+    public bool RequireLineupToStart { get; private set; } = true;
+
     /// <summary>Gets the tournament groups (lohkot) used during the group stage.</summary>
     public IReadOnlyCollection<HockeyTournamentGroup> Groups => _groups.AsReadOnly();
     private protected readonly List<HockeyTournamentGroup> _groups = new();
@@ -58,6 +68,35 @@ public class HockeyTournament : HockeyCompetition
             throw new InvalidOperationException("Cannot change tournament rules once matches have been created.");
 
         TournamentRules = tournamentRules;
+    }
+
+    /// <summary>
+    /// Sets what a match of this tournament needs before it can start. Unlike the other rules
+    /// this can change while the tournament is running.
+    /// </summary>
+    /// <param name="requireOfficials">Whether officials are required.</param>
+    /// <param name="requireLineup">Whether both goalies are required.</param>
+    /// <exception cref="InvalidOperationException">Thrown when the tournament is completed or cancelled.</exception>
+    public void SetMatchStartRequirements(bool requireOfficials, bool requireLineup)
+    {
+        if (Status is HockeyCompetitionStatus.Completed or HockeyCompetitionStatus.Cancelled)
+            throw new InvalidOperationException($"Cannot change match start requirements when status is {Status}.");
+
+        RequireOfficialsToStart = requireOfficials;
+        RequireLineupToStart = requireLineup;
+    }
+
+    /// <summary>
+    /// Ensures a playoff or placement match can be added by hand.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Thrown when the tournament has no playoffs or has ended.</exception>
+    public void EnsureCanAddPlayoffMatch()
+    {
+        if (!TournamentRules.HasPlayoffs)
+            throw new InvalidOperationException("This tournament does not have playoffs.");
+        if (Status is HockeyCompetitionStatus.Completed or HockeyCompetitionStatus.Cancelled
+            || CurrentStage == HockeyTournamentStage.Completed)
+            throw new InvalidOperationException($"Cannot add playoff matches when status is {Status}.");
     }
 
     public void AdvanceToGroupStage()

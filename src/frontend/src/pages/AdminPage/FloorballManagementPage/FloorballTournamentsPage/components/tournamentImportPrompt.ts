@@ -80,6 +80,7 @@ export const TOURNAMENT_IMPORT_AI_PROMPT: string = `You are converting a floorba
 # How to fill in "playoffSchedule"
 - "order" is 0-based within its round: QF1→0, QF2→1, …; SF1→0, SF2→1; the final and 3rd-place match are usually order 0.
 - Include a "ThirdPlaceMatch" slot only if the schedule shows a bronze match.
+- The bracket takes 2–8 qualifiers. With 3, 5, 6 or 7 the top seeds get a bye, so some orders are skipped: with 3 teams only SemiFinal order 1 exists; with 6 teams the quarterfinals are orders 1 and 3.
 - Skip the whole field if the schedule contains no playoff times at all.
 
 # What if the image has MULTIPLE tournaments?

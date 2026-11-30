@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type ReactElement } from 'react';
+import { countQualifiers, isSupportedKnockoutSize, planKnockoutSlots } from '../../../../../../utils/knockoutBracketLayout';
 import { useTranslation } from 'react-i18next';
 import { floorballTournamentService } from '../../../../../../api/floorball/floorballTournamentService';
 import type {
@@ -38,6 +39,7 @@ const ROUND_SORT_ORDER: Record<FloorballPlayoffRoundKey, number> = {
   SemiFinal: 2,
   ThirdPlaceMatch: 3,
   Final: 4,
+  PlacementGame: 5,
 };
 
 /**
@@ -139,7 +141,10 @@ export default function PlayoffScheduleManager({ tournament, onUpdated }: Playof
 
   const teamsAdvancingPerGroup: number = tournament.tournamentRules?.teamsAdvancingPerGroup ?? 0;
   const groupCount: number = tournament.groups?.length ?? 0;
-  const expectedPlayoffTeams: number = teamsAdvancingPerGroup * groupCount;
+  // Each group sends its advancing teams, or all of them when it is smaller.
+  const expectedPlayoffTeams: number = groupCount === 0
+    ? 0
+    : countQualifiers((tournament.groups ?? []).map((group) => group.teams?.length ?? 0), teamsAdvancingPerGroup);
   const hasThirdPlaceMatch: boolean = tournament.tournamentRules?.hasThirdPlaceMatch === true;
 
   const updateSlot = useCallback((key: string, patch: Partial<EditableSlot>): void => {
@@ -170,32 +175,19 @@ export default function PlayoffScheduleManager({ tournament, onUpdated }: Playof
 
   /**
    * Generates a complete bracket scaffold based on the configured tournament rules — number
-   * of groups × teams advancing → 2/4/8 bracket size. Re-running it on an existing schedule
+   * of qualifiers (2–8, byes for the top seeds) → the generator's (round, order) positions. Re-running it on an existing schedule
    * is a no-op for slots that already exist (matched by `round` + `order`), so admins can fill
    * in some times manually and then "Fill in missing slots" to add the rest.
    */
   const handleGenerateLayout = useCallback((): void => {
-    if (expectedPlayoffTeams !== 2 && expectedPlayoffTeams !== 4 && expectedPlayoffTeams !== 8) {
-      setError(t(
-        'floorball.tournaments.playoffScheduleManager.errors.unsupportedSize',
-        'Cannot suggest a layout: TeamsAdvancingPerGroup × group count must equal 2, 4 or 8 (current: {{count}}).',
-        { count: expectedPlayoffTeams }
-      ));
+    if (!isSupportedKnockoutSize(expectedPlayoffTeams)) {
+      setError(t('tournamentFormat.playoffs.sizeHint'));
       return;
     }
     setError(null);
 
-    const target: Array<{ round: FloorballPlayoffRoundKey; order: number }> = [];
-    if (expectedPlayoffTeams === 8) {
-      for (let i = 0; i < 4; i += 1) target.push({ round: 'QuarterFinal', order: i });
-    }
-    if (expectedPlayoffTeams >= 4) {
-      for (let i = 0; i < 2; i += 1) target.push({ round: 'SemiFinal', order: i });
-    }
-    if (hasThirdPlaceMatch && expectedPlayoffTeams >= 4) {
-      target.push({ round: 'ThirdPlaceMatch', order: 0 });
-    }
-    target.push({ round: 'Final', order: 0 });
+    const target: Array<{ round: FloorballPlayoffRoundKey; order: number }> =
+      planKnockoutSlots(expectedPlayoffTeams, hasThirdPlaceMatch);
 
     setSlots((prev) => {
       const existing: Map<string, EditableSlot> = new Map(prev.map((s) => [`${s.round}-${s.order}`, s]));

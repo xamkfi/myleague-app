@@ -17,6 +17,10 @@ export interface FootballTournamentDto {
   playoffSchedule: PlayoffScheduleSlotDto[];
   teamCategory?: string;
   logoUrl?: string | null;
+  /** Whether a match needs an official before it can start. */
+  requireOfficialsToStart?: boolean;
+  /** Whether a match needs its lineup before it can start. */
+  requireLineupToStart?: boolean;
 }
 
 export interface PlayoffScheduleSlotDto {
@@ -66,7 +70,8 @@ export type FootballPlayoffRoundKey =
   | 'QuarterFinal'
   | 'SemiFinal'
   | 'ThirdPlaceMatch'
-  | 'Final';
+  | 'Final'
+  | 'PlacementGame';
 
 export type FootballPlayoffSlotKey = 'Home' | 'Away';
 
@@ -90,6 +95,10 @@ export interface FootballPlayoffMatchDto {
   isAwayFeederResolved: boolean;
   nextMatchId: string | null;
   nextMatchSlot: FootballPlayoffSlotKey | null;
+  /** Placing a placement game decides (for example 5). */
+  placementPosition?: number | null;
+  /** Optional label of a playoff or placement match. */
+  label?: string | null;
 }
 
 export interface FootballPlayoffRoundDto {

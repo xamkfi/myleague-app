@@ -3,6 +3,8 @@ using Application.Common;
 using Application.Features.Football.Tournaments.Commands;
 using Application.Features.Football.Tournaments.DTOs;
 using Application.Features.Football.Tournaments.Queries;
+using Application.Features.Football.Matches.DTOs;
+using Domain.Enums.Football;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -281,21 +283,100 @@ public class FootballTournamentController : BaseApiController
     /// <summary>
     /// Start tournament playoff stage
     /// </summary>
+    /// <param name="competitionId">Tournament ID</param>
+    /// <param name="generateBracket">When false, the playoff stage starts without generated matches and the admin adds them by hand</param>
     [HttpPost("{competitionId:guid}/start-playoff-stage")]
     [Authorize(Roles = AuthRoles.AdminOnly)]
     [ProducesResponseType(typeof(ApiResponse<FootballTournamentDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status500InternalServerError)]
-    public async Task<ActionResult<ApiResponse<FootballTournamentDto>>> StartTournamentPlayoffStage(Guid competitionId)
+    public async Task<ActionResult<ApiResponse<FootballTournamentDto>>> StartTournamentPlayoffStage(Guid competitionId, [FromQuery] bool generateBracket = true)
     {
         _logger.LogInformation("Starting playoff stage for football tournament with ID: {competitionId}", competitionId);
 
-        StartFootballTournamentPlayoffStageCommand command = new StartFootballTournamentPlayoffStageCommand(competitionId);
+        StartFootballTournamentPlayoffStageCommand command = new StartFootballTournamentPlayoffStageCommand(competitionId, generateBracket);
         Result<FootballTournamentDto> result = await _mediator.Send(command);
 
         return HandleResult(result, "Tournament playoff stage started successfully", "Failed to start tournament playoff stage");
     }
+
+    /// <summary>
+    /// Sets what a match of the tournament needs before it can start. Can be changed while the
+    /// tournament is running.
+    /// </summary>
+    /// <param name="competitionId">Tournament ID</param>
+    /// <param name="request">Start requirements</param>
+    [HttpPut("{competitionId:guid}/start-requirements")]
+    [Authorize(Roles = AuthRoles.AdminOnly)]
+    [ProducesResponseType(typeof(ApiResponse<FootballTournamentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<FootballTournamentDto>>> SetStartRequirements(
+        Guid competitionId,
+        [FromBody] TournamentStartRequirementsRequest request)
+    {
+        Result<FootballTournamentDto> result = await _mediator.Send(
+            new SetFootballTournamentStartRequirementsCommand(competitionId, request.RequireOfficials, request.RequireLineup));
+
+        return HandleResult(result, "Match start requirements updated successfully", "Failed to update match start requirements");
+    }
+
+    /// <summary>
+    /// Adds a playoff or placement match to the tournament by hand.
+    /// </summary>
+    /// <param name="competitionId">Tournament ID</param>
+    /// <param name="request">Playoff match details</param>
+    [HttpPost("{competitionId:guid}/playoff-matches")]
+    [Authorize(Roles = AuthRoles.AdminOnly)]
+    [ProducesResponseType(typeof(ApiResponse<FootballMatchDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<FootballMatchDto>>> CreatePlayoffMatch(
+        Guid competitionId,
+        [FromBody] TournamentPlayoffMatchRequest<FootballPlayoffRound, FootballPlayoffSlot> request)
+    {
+        Result<FootballMatchDto> result = await _mediator.Send(
+            new CreateFootballTournamentPlayoffMatchCommand(competitionId, ToPlayoffMatchInput(request)));
+
+        return HandleResult(result, "Playoff match created successfully", "Failed to create playoff match");
+    }
+
+    /// <summary>
+    /// Changes a playoff or placement match that has not started.
+    /// </summary>
+    /// <param name="competitionId">Tournament ID</param>
+    /// <param name="matchId">Match ID</param>
+    /// <param name="request">Playoff match details</param>
+    [HttpPut("{competitionId:guid}/playoff-matches/{matchId:guid}")]
+    [Authorize(Roles = AuthRoles.AdminOnly)]
+    [ProducesResponseType(typeof(ApiResponse<FootballMatchDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<FootballMatchDto>>> UpdatePlayoffMatch(
+        Guid competitionId,
+        Guid matchId,
+        [FromBody] TournamentPlayoffMatchRequest<FootballPlayoffRound, FootballPlayoffSlot> request)
+    {
+        Result<FootballMatchDto> result = await _mediator.Send(
+            new UpdateFootballTournamentPlayoffMatchCommand(competitionId, matchId, ToPlayoffMatchInput(request)));
+
+        return HandleResult(result, "Playoff match updated successfully", "Failed to update playoff match");
+    }
+
+    private static FootballPlayoffMatchInput ToPlayoffMatchInput(
+        TournamentPlayoffMatchRequest<FootballPlayoffRound, FootballPlayoffSlot> request) =>
+        new FootballPlayoffMatchInput(
+            request.Round,
+            request.Order,
+            request.HomeTeamId,
+            request.AwayTeamId,
+            request.ScheduledDateTime,
+            request.Venue,
+            request.NextMatchId,
+            request.NextMatchSlot,
+            request.PlacementPosition,
+            request.Label);
 
     /// <summary>
     /// Get tournament playoff bracket

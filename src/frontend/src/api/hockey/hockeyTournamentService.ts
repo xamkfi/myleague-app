@@ -1,5 +1,6 @@
 import type {
   CreateHockeyTournamentRequest,
+  HockeyPlayoffBracketDto,
   HockeyTournamentDto,
 } from '../../types/hockey/hockeyTypes';
 import { hockeyRequest, hockeyRequestVoid, jsonBody, withIncludeDrafts, withTeamCategory } from './hockeyApi';
@@ -71,6 +72,13 @@ export const hockeyTournamentService = {
     action(id, 'start-group-stage', 'Failed to start group stage'),
   startPlayoffStage: (id: string): Promise<HockeyTournamentDto> =>
     action(id, 'start-playoff-stage', 'Failed to start playoffs'),
+
+  /** Single-game bracket and placement games; best-of series are not included. */
+  getPlayoffBracket: (id: string): Promise<HockeyPlayoffBracketDto> =>
+    hockeyRequest<HockeyPlayoffBracketDto>(
+      `/HockeyTournament/${id}/playoff-bracket`,
+      'Failed to fetch hockey playoff bracket',
+    ),
 
   addTeam: (tournamentId: string, teamId: string, seed?: number): Promise<unknown> =>
     hockeyRequest(`/HockeyTournament/${tournamentId}/teams`, 'Failed to add team to tournament', {

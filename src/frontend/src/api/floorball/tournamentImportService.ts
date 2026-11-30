@@ -1,4 +1,5 @@
 import type { Club } from '../common/clubService';
+import { countQualifiers, isSupportedKnockoutSize } from '../../utils/knockoutBracketLayout';
 import type { DivisionType } from '../../types/common/divisionType';
 import { SportsCategory } from '../../types/common/sports';
 import type {
@@ -62,7 +63,7 @@ export function getDryRunCounts(payload: TournamentImportPayload): ImportDryRunC
  *
  * The rule is intentionally conservative: we only return `true` when both the JSON explicitly
  * says `hasPlayoffStage` and the bracket math actually works out to a supported playoff size
- * (2/4/8 qualifying teams), OR when the JSON ships a non-empty `playoffSchedule`. Otherwise
+ * (2–8 qualifying teams), OR when the JSON ships a non-empty `playoffSchedule`. Otherwise
  * we recommend turning playoffs off so the backend doesn't reject the import on the 1..8
  * `teamsAdvancingPerGroup` rule that only applies when playoffs are enabled.
  */
@@ -86,12 +87,14 @@ export function inferHasPlayoffStage(payload: TournamentImportPayload): boolean 
   if ((payload.playoffSchedule?.length ?? 0) > 0) return true;
   if (!payload.tournament.hasPlayoffStage) return false;
   const advancing: number = payload.tournament.teamsAdvancingPerGroup;
-  const groupCount: number = payload.groups.length;
-  if (!Number.isFinite(advancing) || advancing < 1 || advancing > 8 || groupCount < 1) {
+  if (!Number.isFinite(advancing) || advancing < 1 || advancing > 8 || payload.groups.length < 1) {
     return false;
   }
-  const playoffTeams: number = advancing * groupCount;
-  return playoffTeams === 2 || playoffTeams === 4 || playoffTeams === 8;
+  const playoffTeams: number = countQualifiers(
+    payload.groups.map((group) => group.teamNames?.length ?? 0),
+    advancing,
+  );
+  return isSupportedKnockoutSize(playoffTeams);
 }
 
 /**

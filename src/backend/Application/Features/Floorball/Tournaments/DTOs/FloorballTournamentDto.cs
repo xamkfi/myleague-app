@@ -32,6 +32,9 @@ public record PlayoffScheduleSlotDto(
 /// <param name="MatchCount">Total number of matches in the tournament</param>
 /// <param name="PlayoffSchedule">Optional pre-defined playoff schedule (empty when the bracket should be auto-scheduled)</param>
 /// <param name="TeamCategory">Audience / age-group category</param>
+/// <param name="LogoUrl">Tournament logo URL</param>
+/// <param name="RequireOfficialsToStart">Whether a match needs an official before it can start</param>
+/// <param name="RequireLineupToStart">Whether a match needs both active goalies before it can start</param>
 public record FloorballTournamentDto(
     Guid Id,
     string Name,
@@ -48,4 +51,6 @@ public record FloorballTournamentDto(
     int MatchCount,
     List<PlayoffScheduleSlotDto> PlayoffSchedule,
     TeamCategory TeamCategory,
-    string? LogoUrl);
+    string? LogoUrl,
+    bool RequireOfficialsToStart = true,
+    bool RequireLineupToStart = true);

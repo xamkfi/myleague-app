@@ -1,0 +1,36 @@
+@use '@variables' as *;
+
+.final-result-dialog__scores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.final-result-dialog__score {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: $color-text-primary;
+
+  input {
+    font-size: 24px;
+    font-weight: 700;
+    text-align: center;
+    padding: 8px;
+    border: 1px solid $color-neutral-medium-grey;
+    border-radius: 8px;
+  }
+}
+
+.final-result-dialog__decision {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: $color-text-primary;
+  margin-bottom: 8px;
+}

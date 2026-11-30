@@ -39,9 +39,12 @@ using Microsoft.Extensions.Logging;
 namespace Application.Features.Floorball.Matches.Handlers;
 
 /// <summary>
-/// Handler for completing a floorball match
+/// Handler for completing a floorball match, either at the end of live play or by entering only
+/// the final result. Both paths share the statistics and playoff updates.
 /// </summary>
-public class CompleteFloorballMatchHandler : IRequestHandler<CompleteFloorballMatchCommand, Result<FloorballMatchDto>>
+public class CompleteFloorballMatchHandler :
+    IRequestHandler<CompleteFloorballMatchCommand, Result<FloorballMatchDto>>,
+    IRequestHandler<EnterFloorballMatchFinalResultCommand, Result<FloorballMatchDto>>
 {
     private readonly IFloorballMatchRepository _matchRepository;
     private readonly IFloorballStatisticsRepository _statisticsRepository;
@@ -88,20 +91,39 @@ public class CompleteFloorballMatchHandler : IRequestHandler<CompleteFloorballMa
     /// <param name="request">The command containing match ID</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>The completed match as a DTO wrapped in a Result</returns>
-    public async Task<Result<FloorballMatchDto>> Handle(CompleteFloorballMatchCommand request, CancellationToken cancellationToken)
+    public Task<Result<FloorballMatchDto>> Handle(CompleteFloorballMatchCommand request, CancellationToken cancellationToken)
+    {
+        return CompleteAsync(request.Id, match => match.Complete(), cancellationToken);
+    }
+
+    /// <summary>
+    /// Handles the EnterFloorballMatchFinalResultCommand request
+    /// </summary>
+    /// <param name="request">The command containing the final result</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>The completed match as a DTO wrapped in a Result</returns>
+    public Task<Result<FloorballMatchDto>> Handle(EnterFloorballMatchFinalResultCommand request, CancellationToken cancellationToken)
+    {
+        return CompleteAsync(
+            request.Id,
+            match => match.EnterFinalResult(request.HomeGoals, request.AwayGoals, request.Decision),
+            cancellationToken);
+    }
+
+    private async Task<Result<FloorballMatchDto>> CompleteAsync(Guid matchId, Action<FloorballMatch> complete, CancellationToken cancellationToken)
     {
         try
         {
             // Get the match
-            FloorballMatch? match = await _matchRepository.GetByIdAsync(request.Id);
+            FloorballMatch? match = await _matchRepository.GetByIdAsync(matchId);
             if (match == null)
             {
-                _logger.LogWarning("Match not found with ID: {MatchId}", request.Id);
-                return Result<FloorballMatchDto>.Failure($"Match with ID {request.Id} not found.");
+                _logger.LogWarning("Match not found with ID: {MatchId}", matchId);
+                return Result<FloorballMatchDto>.NotFound("FloorballMatch", matchId);
             }
 
-            _logger.LogInformation("Completing floorball match: {MatchId}", request.Id);
-            match.Complete();
+            _logger.LogInformation("Completing floorball match: {MatchId}", matchId);
+            complete(match);
 
             // Update final team season statistics (wins/losses/ties)
             await UpdateFinalTeamSeasonStatistics(match, cancellationToken);
@@ -125,13 +147,13 @@ public class CompleteFloorballMatchHandler : IRequestHandler<CompleteFloorballMa
             // Destroy the timer for this match to prevent background service queries
             try
             {
-                _logger.LogInformation("Destroying timer for completed match: {MatchId}", request.Id);
-                await _timerService.DestroyTimerAsync(request.Id);
-                _logger.LogInformation("Successfully destroyed timer for completed match: {MatchId}", request.Id);
+                _logger.LogInformation("Destroying timer for completed match: {MatchId}", matchId);
+                await _timerService.DestroyTimerAsync(matchId);
+                _logger.LogInformation("Successfully destroyed timer for completed match: {MatchId}", matchId);
             }
             catch (Exception timerEx)
             {
-                _logger.LogWarning(timerEx, "Failed to destroy timer for completed match: {MatchId}. This is non-critical.", request.Id);
+                _logger.LogWarning(timerEx, "Failed to destroy timer for completed match: {MatchId}. This is non-critical.", matchId);
                 // Don't fail the match completion if timer destruction fails
             }
 
@@ -140,7 +162,7 @@ public class CompleteFloorballMatchHandler : IRequestHandler<CompleteFloorballMa
                 new MatchNotificationPayload(match.Id));
 
             FloorballMatchDto matchDto = FloorballMatchMapper.ToDto(match);
-            _logger.LogInformation("Successfully completed floorball match: {MatchId}", request.Id);
+            _logger.LogInformation("Successfully completed floorball match: {MatchId}", matchId);
 
             return Result<FloorballMatchDto>.Success(matchDto);
         }
@@ -150,12 +172,12 @@ public class CompleteFloorballMatchHandler : IRequestHandler<CompleteFloorballMa
         }
         catch (InvalidOperationException ex)
         {
-            _logger.LogError(ex, "Error occurred while completing floorball match: {MatchId}", request.Id);
+            _logger.LogError(ex, "Error occurred while completing floorball match: {MatchId}", matchId);
             return Result<FloorballMatchDto>.Failure(ex.Message);
         }
         catch (ArgumentException ex)
         {
-            _logger.LogError(ex, "Error occurred while completing floorball match: {MatchId}", request.Id);
+            _logger.LogError(ex, "Error occurred while completing floorball match: {MatchId}", matchId);
             return Result<FloorballMatchDto>.Failure(ex.Message);
         }
     }
@@ -193,12 +215,13 @@ public class CompleteFloorballMatchHandler : IRequestHandler<CompleteFloorballMa
         else gameResult = FloorballGameResult.Tie;
 
         // Goals are already tracked incrementally via RecordGoalHandler (IncrementGoalsFor/IncrementGoalsAgainst),
-        // so pass 0 here to avoid double-counting.
+        // so pass 0 here to avoid double-counting. A result entered without events has no goal
+        // events, so its goals are added here.
         teamStats.UpdateAfterMatch(
             gameResult: gameResult,
             isHomeGame: isHomeGame,
-            goalsFor: 0,
-            goalsAgainst: 0,
+            goalsFor: match.IsResultOnly ? teamScore : 0,
+            goalsAgainst: match.IsResultOnly ? opponentScore : 0,
             wentToShootout: match.WentToShootout,
             wentToOvertime: match.WentToOvertime,
             standingRules: match.Competition is FloorballSeason season ? season.StandingRules : null);
@@ -383,3 +406,4 @@ public class CompleteFloorballMatchHandler : IRequestHandler<CompleteFloorballMa
         }
     }
 }
+

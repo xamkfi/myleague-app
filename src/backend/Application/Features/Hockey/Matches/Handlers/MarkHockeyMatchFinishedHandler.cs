@@ -3,6 +3,7 @@ using Application.Features.Hockey.Matches.Commands;
 using Application.Features.Hockey.Matches.DTOs;
 using Domain.Entities.Hockey.Competitions;
 using Domain.Entities.Hockey.Matches;
+using Domain.Enums.Hockey.Competitions;
 using Domain.Enums.Hockey.Matches;
 using Domain.Repositories.Hockey;
 using MediatR;
@@ -11,10 +12,13 @@ using Microsoft.Extensions.Logging;
 namespace Application.Features.Hockey.Matches.Handlers;
 
 /// <summary>
-/// Handles marking a hockey match as finished and advancing playoff winners like floorball.
+/// Handles marking a hockey match as finished, either at the end of live play or by entering only
+/// the final result, and advancing playoff winners like floorball.
 /// Recalculates match and competition statistics after the finish is saved.
 /// </summary>
-public class MarkHockeyMatchFinishedHandler : IRequestHandler<MarkHockeyMatchFinishedCommand, Result<HockeyMatchDto>>
+public class MarkHockeyMatchFinishedHandler :
+    IRequestHandler<MarkHockeyMatchFinishedCommand, Result<HockeyMatchDto>>,
+    IRequestHandler<EnterHockeyMatchFinalResultCommand, Result<HockeyMatchDto>>
 {
     private readonly IHockeyMatchRepository _matchRepository;
     private readonly IHockeyCompetitionRepository _competitionRepository;
@@ -36,19 +40,43 @@ public class MarkHockeyMatchFinishedHandler : IRequestHandler<MarkHockeyMatchFin
         _logger = logger;
     }
 
-    public async Task<Result<HockeyMatchDto>> Handle(
+    public Task<Result<HockeyMatchDto>> Handle(
         MarkHockeyMatchFinishedCommand request,
+        CancellationToken cancellationToken)
+    {
+        return FinishAsync(
+            request.MatchId,
+            nameof(MarkHockeyMatchFinishedCommand),
+            match => match.MarkFinished(DateTimeUtc.Normalize(request.ActualEndTime), request.ResultType),
+            cancellationToken);
+    }
+
+    public Task<Result<HockeyMatchDto>> Handle(
+        EnterHockeyMatchFinalResultCommand request,
+        CancellationToken cancellationToken)
+    {
+        return FinishAsync(
+            request.MatchId,
+            nameof(EnterHockeyMatchFinalResultCommand),
+            match => match.EnterFinalResult(request.HomeGoals, request.AwayGoals, request.Decision),
+            cancellationToken);
+    }
+
+    private async Task<Result<HockeyMatchDto>> FinishAsync(
+        Guid matchId,
+        string operationName,
+        Action<HockeyMatch> finish,
         CancellationToken cancellationToken)
     {
         Result<HockeyMatchDto> result = await HockeyMatchHandlerSupport.MutateAsync(
             _matchRepository,
             _unitOfWork,
             _logger,
-            request.MatchId,
-            nameof(MarkHockeyMatchFinishedCommand),
+            matchId,
+            operationName,
             async (match, ct) =>
             {
-                match.MarkFinished(DateTimeUtc.Normalize(request.ActualEndTime), request.ResultType);
+                finish(match);
                 await AdvancePlayoffWinnerAsync(match, ct);
             },
             cancellationToken);
@@ -107,6 +135,28 @@ public class MarkHockeyMatchFinishedHandler : IRequestHandler<MarkHockeyMatchFin
                 else
                 {
                     nextMatch.AssignPlayoffTeam(nextSlot, winnerId);
+                }
+            }
+        }
+
+        // A semifinal loser goes to the bronze game: the first semifinal's loser plays at home.
+        if (completed.PlayoffRound == HockeyPlayoffRound.SemiFinal
+            && completed.PlayoffSeriesId is null
+            && completed.CompetitionId is Guid bronzeCompetitionId)
+        {
+            Guid? loserTeamId = winnerId == completed.HomeTeamId ? completed.AwayTeamId : completed.HomeTeamId;
+            HockeyMatch? bronze = (await _matchRepository.GetByCompetitionIdAsync(bronzeCompetitionId))
+                .FirstOrDefault(item => item.PlayoffRound == HockeyPlayoffRound.BronzeGame && item.PlayoffSeriesId is null);
+            if (bronze is not null
+                && loserTeamId is Guid loserId
+                && bronze.Status is HockeyMatchStatus.Scheduled or HockeyMatchStatus.Warmup)
+            {
+                HockeyCompetition? competition = await _competitionRepository.GetByIdAsync(bronzeCompetitionId);
+                HockeyCompetitionTeam? loserTeam = competition?.Teams.FirstOrDefault(team => team.TeamId == loserId);
+                if (loserTeam is not null)
+                {
+                    HockeyTeamSlot slot = completed.PlayoffMatchOrder == 0 ? HockeyTeamSlot.Home : HockeyTeamSlot.Away;
+                    bronze.AssignPlayoffTeam(slot, loserId, loserTeam);
                 }
             }
         }
