@@ -359,6 +359,31 @@ public class HockeyTournamentController : BaseApiController
             "Hockey tournament playoff bracket retrieved successfully",
             "Failed to retrieve hockey tournament playoff bracket");
 
+    /// <summary>
+    /// Turns a group match into a playoff or placement match. The match leaves its group and the
+    /// group standings; a played match keeps its result.
+    /// </summary>
+    /// <param name="tournamentId">Tournament ID</param>
+    /// <param name="matchId">Match ID</param>
+    /// <param name="request">Round, order, placing and label</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>The converted match</returns>
+    [HttpPost("{tournamentId:guid}/playoff-matches/{matchId:guid}/convert")]
+    [Authorize(Roles = AuthRoles.AdminOnly)]
+    [ProducesResponseType(typeof(ApiResponse<HockeyMatchDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<HockeyMatchDto>>> ConvertToPlayoffMatch(
+        Guid tournamentId,
+        Guid matchId,
+        [FromBody] ConvertToPlayoffMatchRequest<HockeyPlayoffRound> request, CancellationToken cancellationToken = default)
+    {
+        Result<HockeyMatchDto> result = await _mediator.Send(
+            new ConvertHockeyMatchToPlayoffMatchCommand(tournamentId, matchId, request.Round, request.Order, request.PlacementPosition, request.Label), cancellationToken);
+
+        return HandleResult(result, "Match converted to a playoff match", "Failed to convert the match");
+    }
+
     private static HockeyPlayoffMatchInput ToPlayoffMatchInput(
         TournamentPlayoffMatchRequest<HockeyPlayoffRound, HockeyTeamSlot> request) =>
         new HockeyPlayoffMatchInput(

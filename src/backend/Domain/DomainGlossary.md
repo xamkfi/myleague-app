@@ -100,6 +100,12 @@ What a tournament match needs before it can start: `RequireOfficialsToStart` and
 ### Playoff bracket, bye and placement game
 Floorball, football and hockey tournaments generate a single-elimination bracket for 2–8 qualifiers from any number of groups. Qualifiers are seeded across groups (A1, B1, A2, B2, …) and placed 1v8, 4v5, 2v7, 3v6. When there are fewer teams than bracket places, the top seeds get a bye straight into the next round, so a round can have gaps in its match order. A third-place (bronze) match is added only when both semifinals are played. A placement game (`PlayoffRound = PlacementGame`, with `PlacementPosition` and an optional `PlayoffLabel`) decides a placing outside the championship bracket; admins add it, and any other playoff match, by hand. `IsChampionshipBracketMatch` is true for bracket rounds and false for placement games, which can be reopened and deleted like group matches. Playoff matches never count towards the group or season standings.
 
+### Converting a group match into a playoff match
+`ConvertToPlayoffMatch` on `FloorballMatch`, `FootballMatch` and `HockeyMatch` turns a tournament group match into a playoff or placement match, for example a placement game that was entered as a group match. The match leaves its group (`TournamentGroupId` becomes null; hockey also sets `MatchType = TournamentPlayoff` and `CountsTowardStandings = false`), so it drops out of the group and tournament standings. A played match keeps its result and player statistics, so it must not be a draw. Cancelled matches cannot be converted.
+
+### Tournament rule changes
+Matches copy their rules when they are created. Saving unchanged tournament rules is always allowed. The group-stage rules (floorball and football `GroupStageMatchRules`; hockey format, group stage, standing rules and match rules) are locked once a group match exists. The playoff settings (playoff stage on or off, teams advancing per group, third-place or bronze game, placement games, playoff match rules) stay editable until the first playoff match exists, so playoffs can still be turned on during the group stage.
+
 ### Missed penalty
 A penalty shot or penalty kick that did not go in: `FloorballMissedPenalty`, `FootballMissedPenalty` and `HockeyMissedPenaltyShot`. It records the shooter, the period and the time. It does not change the score, the shots or the saves.
 

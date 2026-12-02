@@ -86,6 +86,57 @@ public class HockeyMatchFinalResultTests
         home.GoalsAgainst.Should().Be(2);
     }
 
+    [Fact]
+    public void ConvertToPlayoffMatch_FinishedGroupMatch_StopsCountingTowardStandings()
+    {
+        HockeyMatch match = CreateGroupMatch();
+        match.EnterFinalResult(4, 2, MatchDecision.Regulation);
+
+        match.ConvertToPlayoffMatch(HockeyPlayoffRound.PlacementGame, 0, placementPosition: 5, label: "5th place");
+
+        match.MatchType.Should().Be(HockeyMatchType.TournamentPlayoff);
+        match.TournamentGroupId.Should().BeNull();
+        match.CountsTowardStandings.Should().BeFalse();
+        match.PlacementPosition.Should().Be(5);
+        match.HomeScore.Should().Be(4);
+    }
+
+    [Fact]
+    public void ConvertToPlayoffMatch_FinishedDraw_Throws()
+    {
+        HockeyMatch match = CreateGroupMatch();
+        match.EnterFinalResult(1, 1, MatchDecision.Regulation);
+
+        Action act = () => match.ConvertToPlayoffMatch(HockeyPlayoffRound.SemiFinal, 0, null, null);
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*draw*");
+    }
+
+    [Fact]
+    public void ConvertToPlayoffMatch_LeagueMatch_Throws()
+    {
+        HockeyMatch match = CreateMatch();
+
+        Action act = () => match.ConvertToPlayoffMatch(HockeyPlayoffRound.Final, 0, null, null);
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("*group match*");
+    }
+
+    private static HockeyMatch CreateGroupMatch()
+    {
+        Domain.Entities.Hockey.Competitions.HockeyTournament tournament = HockeyTestHelpers.CreateTournament();
+        HockeyTeam home = HockeyTestHelpers.CreateTeam("Home");
+        HockeyTeam away = HockeyTestHelpers.CreateTeam("Away");
+        HockeyMatch match = new HockeyMatch(
+            new DateTime(2026, 10, 1, 18, 0, 0, DateTimeKind.Utc),
+            HockeyMatchType.TournamentGroup,
+            competitionId: tournament.Id,
+            tournamentGroupId: Guid.NewGuid());
+        match.AssignMatchTeam(home.Id, HockeyTeamSlot.Home, tournament.AddTeam(home.Id));
+        match.AssignMatchTeam(away.Id, HockeyTeamSlot.Away, tournament.AddTeam(away.Id));
+        return match;
+    }
+
     private static HockeyMatch CreateMatch()
     {
         HockeyTeam homeTeam = HockeyTestHelpers.CreateTeam("Home");

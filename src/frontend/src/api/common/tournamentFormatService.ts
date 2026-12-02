@@ -36,6 +36,14 @@ export interface TournamentPlayoffMatchRequest {
   label: string | null;
 }
 
+/** Round, order, placing and label for turning a group match into a playoff or placement match. */
+export interface ConvertToPlayoffMatchRequest {
+  round: string;
+  order: number;
+  placementPosition: number | null;
+  label: string | null;
+}
+
 const MATCH_PATHS: Record<TournamentSport, string> = {
   floorball: 'floorball-matches',
   football: 'football-matches',
@@ -119,6 +127,23 @@ export const tournamentFormatService = {
       'PUT',
       request,
       'Failed to update playoff match',
+    ),
+
+  /**
+   * Turns a group match into a playoff or placement match. The match leaves its group and the
+   * group standings; a played match keeps its result.
+   */
+  convertToPlayoffMatch: <TMatch>(
+    sport: TournamentSport,
+    tournamentId: string,
+    matchId: string,
+    request: ConvertToPlayoffMatchRequest,
+  ): Promise<TMatch> =>
+    send<TMatch>(
+      `${API_URL}/${TOURNAMENT_PATHS[sport]}/${tournamentId}/playoff-matches/${matchId}/convert`,
+      'POST',
+      request,
+      'Failed to convert the match',
     ),
 
   /** Starts the playoff stage without generating a bracket; the admin adds the matches by hand. */

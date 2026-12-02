@@ -49,7 +49,11 @@ public class UpdateHockeyTournamentRulesHandler
                 request.HasBronzeGame,
                 request.HasPlacementGames,
                 request.TeamsAdvancingPerGroup,
-                HockeyStandingRules.Default());
+                // The request does not carry the standing rules or the match rules override, so
+                // keep the tournament's own. Resetting them would also count as a rule change and
+                // block every save once group matches exist.
+                tournament.TournamentRules.GroupStandingRules,
+                tournament.TournamentRules.MatchRulesOverride);
 
             tournament.UpdateTournamentRules(rules);
             await _unitOfWork.SaveChangesAsync(cancellationToken);

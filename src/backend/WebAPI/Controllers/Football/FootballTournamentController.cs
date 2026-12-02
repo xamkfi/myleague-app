@@ -364,6 +364,30 @@ public class FootballTournamentController : BaseApiController
         return HandleResult(result, "Playoff match updated successfully", "Failed to update playoff match");
     }
 
+    /// <summary>
+    /// Turns a group match into a playoff or placement match. The match leaves its group and the
+    /// group standings; a played match keeps its result.
+    /// </summary>
+    /// <param name="competitionId">Tournament ID</param>
+    /// <param name="matchId">Match ID</param>
+    /// <param name="request">Round, order, placing and label</param>
+    /// <returns>The converted match</returns>
+    [HttpPost("{competitionId:guid}/playoff-matches/{matchId:guid}/convert")]
+    [Authorize(Roles = AuthRoles.AdminOnly)]
+    [ProducesResponseType(typeof(ApiResponse<FootballMatchDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<FootballMatchDto>>> ConvertToPlayoffMatch(
+        Guid competitionId,
+        Guid matchId,
+        [FromBody] ConvertToPlayoffMatchRequest<FootballPlayoffRound> request)
+    {
+        Result<FootballMatchDto> result = await _mediator.Send(
+            new ConvertFootballMatchToPlayoffMatchCommand(competitionId, matchId, request.Round, request.Order, request.PlacementPosition, request.Label));
+
+        return HandleResult(result, "Match converted to a playoff match", "Failed to convert the match");
+    }
+
     private static FootballPlayoffMatchInput ToPlayoffMatchInput(
         TournamentPlayoffMatchRequest<FootballPlayoffRound, FootballPlayoffSlot> request) =>
         new FootballPlayoffMatchInput(

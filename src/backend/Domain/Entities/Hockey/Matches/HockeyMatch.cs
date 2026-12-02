@@ -496,6 +496,31 @@ public class HockeyMatch : BaseEntity
     }
 
     /// <summary>
+    /// Turns a tournament group match into a playoff or placement match, for example when an admin
+    /// entered a placement game as a group match. The match leaves the group and no longer counts
+    /// toward standings. A played match keeps its result, so it must not be a draw.
+    /// </summary>
+    /// <param name="round">The playoff round.</param>
+    /// <param name="matchOrder">The order of the match within the round.</param>
+    /// <param name="placementPosition">The better placing at stake, for a placement game only.</param>
+    /// <param name="label">An optional display name.</param>
+    /// <exception cref="InvalidOperationException">Thrown when the match is not a group match, is cancelled, or ended in a draw.</exception>
+    public void ConvertToPlayoffMatch(HockeyPlayoffRound round, int matchOrder, int? placementPosition, string? label)
+    {
+        if (MatchType != HockeyMatchType.TournamentGroup || PlayoffRound is not null)
+            throw new InvalidOperationException("Only a group match can be turned into a playoff match.");
+        if (Status == HockeyMatchStatus.Cancelled)
+            throw new InvalidOperationException("A cancelled match cannot be turned into a playoff match.");
+        if ((Status is HockeyMatchStatus.Finished or HockeyMatchStatus.Forfeit) && HomeScore == AwayScore)
+            throw new InvalidOperationException("A playoff match cannot end in a draw.");
+
+        SetPlayoffInfo(round, matchOrder, null, null, placementPosition, label);
+        MatchType = HockeyMatchType.TournamentPlayoff;
+        TournamentGroupId = null;
+        CountsTowardStandings = false;
+    }
+
+    /// <summary>
     /// Removes the link to the match the winner advances to, for example when that match is deleted.
     /// </summary>
     public void UnlinkNextMatch()

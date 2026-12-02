@@ -1,8 +1,10 @@
 import { useMemo, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import PlayoffMatchFormDialog, { type PlayoffFormOption } from '../../match/PlayoffMatchFormDialog';
+import ConvertToPlayoffDialog from '../../match/ConvertToPlayoffDialog';
 import {
   tournamentFormatService,
+  type ConvertToPlayoffMatchRequest,
   type TournamentPlayoffMatchRequest,
   type TournamentSport,
 } from '../../../api/common/tournamentFormatService';
@@ -24,6 +26,7 @@ export interface PlayoffMatchRow {
   nextMatchSlot?: string | null;
   placementPosition?: number | null;
   playoffLabel?: string | null;
+  tournamentGroupId?: string | null;
 }
 
 interface TournamentPlayoffMatchesPanelProps {
@@ -61,6 +64,7 @@ function TournamentPlayoffMatchesPanel({
   const { t } = useTranslation();
   const [editing, setEditing] = useState<PlayoffMatchRow | null>(null);
   const [adding, setAdding] = useState<boolean>(false);
+  const [converting, setConverting] = useState<boolean>(false);
 
   const playoffMatches = useMemo<PlayoffMatchRow[]>(() => {
     const roundIndex = (round: string | null | undefined): number => {
@@ -84,6 +88,18 @@ function TournamentPlayoffMatchesPanel({
     const tbd: string = t('tournamentFormat.playoffs.manual.teamTbd');
     return `${title}: ${match.homeTeamName ?? tbd} – ${match.awayTeamName ?? tbd}`;
   };
+
+  const groupMatchOptions = useMemo<PlayoffFormOption[]>(() => {
+    const tbd: string = t('tournamentFormat.playoffs.manual.teamTbd');
+    return matches
+      .filter((match) => match.tournamentGroupId && (match.playoffRound == null || match.playoffRound === 'None')
+        && match.status !== 'Cancelled')
+      .sort((a, b) => a.scheduledDateTime.localeCompare(b.scheduledDateTime))
+      .map((match) => ({
+        value: match.id,
+        label: `${new Date(match.scheduledDateTime).toLocaleString()} · ${match.homeTeamName ?? tbd} – ${match.awayTeamName ?? tbd}`,
+      }));
+  }, [matches, t]);
 
   const nextMatchOptions = (current: PlayoffMatchRow | null): PlayoffFormOption[] =>
     playoffMatches
@@ -114,14 +130,26 @@ function TournamentPlayoffMatchesPanel({
     onChanged();
   };
 
+  const handleConvert = async (matchId: string, request: ConvertToPlayoffMatchRequest): Promise<void> => {
+    await tournamentFormatService.convertToPlayoffMatch(sport, tournamentId, matchId, request);
+    onChanged();
+  };
+
   return (
     <section className="tournament-playoff-matches">
       <header className="tournament-playoff-matches__header">
         <h3>{t('tournamentFormat.playoffs.manual.title')}</h3>
         {canEdit && (
-          <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
-            <i className="fas fa-plus" aria-hidden="true"></i> {t('tournamentFormat.playoffs.manual.add')}
-          </button>
+          <div className="tournament-playoff-matches__actions">
+            {groupMatchOptions.length > 0 && (
+              <button type="button" className="btn btn-secondary" onClick={() => setConverting(true)}>
+                <i className="fas fa-exchange-alt" aria-hidden="true"></i> {t('tournamentFormat.playoffs.convert.open')}
+              </button>
+            )}
+            <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
+              <i className="fas fa-plus" aria-hidden="true"></i> {t('tournamentFormat.playoffs.manual.add')}
+            </button>
+          </div>
         )}
       </header>
 
@@ -159,6 +187,15 @@ function TournamentPlayoffMatchesPanel({
           defaultVenue={defaultVenue}
           onSubmit={handleCreate}
           onClose={() => setAdding(false)}
+        />
+      )}
+
+      {converting && (
+        <ConvertToPlayoffDialog
+          rounds={rounds}
+          groupMatches={groupMatchOptions}
+          onSubmit={handleConvert}
+          onClose={() => setConverting(false)}
         />
       )}
 

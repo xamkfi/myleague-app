@@ -44,3 +44,15 @@ public record UpdateFootballTournamentPlayoffMatchCommand(
     Guid CompetitionId,
     Guid MatchId,
     FootballPlayoffMatchInput Match) : IRequest<Result<FootballMatchDto>>;
+
+/// <summary>
+/// Turns a group match of the tournament into a playoff or placement match. The match leaves its
+/// group and the group standings. A played match keeps its result.
+/// </summary>
+public record ConvertFootballMatchToPlayoffMatchCommand(
+    Guid CompetitionId,
+    Guid MatchId,
+    FootballPlayoffRound Round,
+    int Order,
+    int? PlacementPosition,
+    string? Label) : IRequest<Result<FootballMatchDto>>;

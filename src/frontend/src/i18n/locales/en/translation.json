@@ -4749,6 +4749,12 @@
     "existingCount": "(+{{count}} existing)"
   },
   "tournamentFormat": {
+    "matchKind": {
+      "label": "Match type",
+      "group": "Group match",
+      "playoff": "Playoff or placement match",
+      "playoffHint": "The teams can come from different groups. The match does not count in the standings."
+    },
     "finalResult": {
       "action": "Enter final result",
       "title": "Enter final result",
@@ -4777,6 +4783,16 @@
       "missingGoalies": "Set both goalies before starting the match."
     },
     "playoffs": {
+      "enableHint": "Turn on the playoff stage in the tournament settings to add playoff and placement matches. Their teams can come from different groups.",
+      "convert": {
+        "open": "Turn a group match into a playoff match",
+        "title": "Turn into a playoff or placement match",
+        "hint": "The match leaves its group and the standings. The result and player statistics stay.",
+        "match": "Group match",
+        "submit": "Convert match",
+        "failed": "Failed to convert the match.",
+        "done": "The match is now a playoff or placement match."
+      },
       "sizeHint": "The bracket is generated for 2–8 teams. Missing places are byes for the top seeds. For other formats, start the playoffs without generating and add the matches by hand.",
       "startWithoutGenerating": "Start playoffs without generating",
       "startWithoutGeneratingHint": "The playoff stage starts with no matches. Add the playoff and placement matches by hand.",

@@ -18,7 +18,8 @@ namespace Application.Features.Football.Tournaments.Handlers;
 /// </summary>
 public class SaveTournamentPlayoffMatchHandler :
     IRequestHandler<CreateFootballTournamentPlayoffMatchCommand, Result<FootballMatchDto>>,
-    IRequestHandler<UpdateFootballTournamentPlayoffMatchCommand, Result<FootballMatchDto>>
+    IRequestHandler<UpdateFootballTournamentPlayoffMatchCommand, Result<FootballMatchDto>>,
+    IRequestHandler<ConvertFootballMatchToPlayoffMatchCommand, Result<FootballMatchDto>>
 {
     private readonly IFootballTournamentRepository _tournamentRepository;
     private readonly IFootballMatchRepository _matchRepository;
@@ -131,6 +132,53 @@ public class SaveTournamentPlayoffMatchHandler :
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation("Updated playoff match {MatchId} in tournament {TournamentId}", match.Id, tournament.Id);
+            return Result<FootballMatchDto>.Success(FootballMatchMapper.ToDto(match));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result<FootballMatchDto>.Failure(ex.Message);
+        }
+        catch (ArgumentException ex)
+        {
+            return Result<FootballMatchDto>.Failure(ex.Message);
+        }
+    }
+
+    public async Task<Result<FootballMatchDto>> Handle(ConvertFootballMatchToPlayoffMatchCommand request, CancellationToken cancellationToken)
+    {
+        FootballTournament? tournament = await _tournamentRepository.GetByIdWithGroupsAsync(request.CompetitionId, cancellationToken);
+        if (tournament == null)
+        {
+            return Result<FootballMatchDto>.NotFound("FootballTournament", request.CompetitionId);
+        }
+
+        FootballMatch? match = await _matchRepository.GetByIdAsync(request.MatchId);
+        if (match == null || match.CompetitionId != tournament.Id)
+        {
+            return Result<FootballMatchDto>.NotFound("FootballMatch", request.MatchId);
+        }
+
+        List<FootballMatch> matches = (await _matchRepository.GetByCompetitionIdAsync(tournament.Id)).ToList();
+        try
+        {
+            tournament.EnsureCanAddPlayoffMatch();
+            if (request.Round != FootballPlayoffRound.PlacementGame
+                && matches.Any(m => m.Id != match.Id && m.PlayoffRound == request.Round && m.PlayoffMatchOrder == request.Order))
+            {
+                return Result<FootballMatchDto>.Failure($"The tournament already has a {request.Round} match with order {request.Order}.");
+            }
+
+            // Group standings and the tournament table only count matches that belong to a group,
+            // so clearing the group is enough. Team and player statistics stay as they are, the
+            // same as for any other playoff match.
+            match.ConvertToPlayoffMatch(request.Round, request.Order, request.PlacementPosition, request.Label);
+
+            await _matchRepository.UpdateAsync(match);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            _logger.LogInformation(
+                "Converted group match {MatchId} to {Round} #{Order} in tournament {TournamentId}",
+                match.Id, request.Round, request.Order, tournament.Id);
             return Result<FootballMatchDto>.Success(FootballMatchMapper.ToDto(match));
         }
         catch (InvalidOperationException ex)

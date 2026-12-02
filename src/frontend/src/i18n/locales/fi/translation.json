@@ -4738,6 +4738,12 @@
     "existingCount": "(+{{count}} olemassa)"
   },
   "tournamentFormat": {
+    "matchKind": {
+      "label": "Ottelun tyyppi",
+      "group": "Lohko-ottelu",
+      "playoff": "Pudotus- tai sijoitusottelu",
+      "playoffHint": "Joukkueet voivat olla eri lohkoista. Ottelu ei näy sarjataulukossa."
+    },
     "finalResult": {
       "action": "Syötä lopputulos",
       "title": "Syötä lopputulos",
@@ -4766,6 +4772,16 @@
       "missingGoalies": "Valitse molemmat maalivahdit ennen ottelun aloitusta."
     },
     "playoffs": {
+      "enableHint": "Ota pudotuspelivaihe käyttöön turnauksen asetuksista, niin voit lisätä pudotus- ja sijoitusotteluita. Joukkueet voivat silloin olla eri lohkoista.",
+      "convert": {
+        "open": "Muuta lohko-ottelu pudotus-/sijoitusotteluksi",
+        "title": "Muuta pudotus- tai sijoitusotteluksi",
+        "hint": "Ottelu poistuu lohkosta ja sarjataulukosta. Tulos ja pelaajatilastot säilyvät.",
+        "match": "Lohko-ottelu",
+        "submit": "Muuta ottelu",
+        "failed": "Ottelun muuttaminen epäonnistui.",
+        "done": "Ottelu muutettiin pudotus- tai sijoitusotteluksi."
+      },
       "sizeHint": "Kaavio luodaan 2–8 joukkueelle. Puuttuvat paikat ovat parhaiden sijoitettujen vapaakierroksia. Muissa formaateissa aloita pudotuspelit luomatta kaaviota ja lisää ottelut käsin.",
       "startWithoutGenerating": "Aloita pudotuspelit ilman kaaviota",
       "startWithoutGeneratingHint": "Pudotuspelivaihe alkaa ilman otteluita. Lisää pudotus- ja sijoitusottelut käsin.",

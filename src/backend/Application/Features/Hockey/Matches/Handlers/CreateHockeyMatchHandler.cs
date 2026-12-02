@@ -5,6 +5,7 @@ using Application.Features.Hockey.Matches.Mappings;
 using Domain.Entities.Hockey.Competitions;
 using Domain.Entities.Hockey.Matches;
 using Domain.Enums.Hockey.Competitions;
+using Domain.Enums.Hockey.Matches;
 using Domain.Repositories.Hockey;
 using Domain.ValueObjects.Hockey.Rules;
 using MediatR;
@@ -70,6 +71,9 @@ public class CreateHockeyMatchHandler : IRequestHandler<CreateHockeyMatchCommand
                 tournamentGroupId: request.TournamentGroupId,
                 playoffSeriesId: request.PlayoffSeriesId,
                 venue: request.Venue,
+                // Tournament playoff matches never count toward standings, the same as the ones
+                // the bracket generator and the manual playoff form create.
+                countsTowardStandings: request.MatchType != HockeyMatchType.TournamentPlayoff,
                 usesLineManagement: usesLineManagement);
 
             if (request.PlayoffRound is HockeyPlayoffRound playoffRound)

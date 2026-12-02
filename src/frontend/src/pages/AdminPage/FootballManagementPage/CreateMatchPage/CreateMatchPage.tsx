@@ -13,6 +13,8 @@ import { useDivisions } from '../../../../hooks/useDivisions';
 import { SportsCategory } from '../../../../types/common/sports';
 import type { CreateFootballMatchRequest, FootballTeam } from '../../../../types/football/footballTypes';
 import ErrorPopup from '../../../../components/ErrorPopup/ErrorPopup';
+import SegmentedControl from '../../../../components/SegmentedControl/SegmentedControl';
+import { tournamentFormatService } from '../../../../api/common/tournamentFormatService';
 import './CreateMatchPage.scss';
 
 export type CreateMatchMode = 'season' | 'tournament';
@@ -27,6 +29,11 @@ interface CreateMatchPageProps {
    */
   mode?: CreateMatchMode;
 }
+
+/** Group-stage match, or a playoff or placement match that may pair teams from different groups. */
+type TournamentMatchKind = 'group' | 'playoff';
+
+const PLAYOFF_ROUNDS: string[] = ['QuarterFinal', 'SemiFinal', 'ThirdPlaceMatch', 'Final', 'PlacementGame'];
 
 interface TeamOption {
   id: string;
@@ -89,6 +96,11 @@ const CreateMatchPage = ({ mode = 'season' }: CreateMatchPageProps) => {
   const [hoursInput, setHoursInput] = useState('');
   const [minutesInput, setMinutesInput] = useState('');
   const [venue, setVenue] = useState('');
+  const [matchKind, setMatchKind] = useState<TournamentMatchKind>('group');
+  const [playoffRound, setPlayoffRound] = useState<string>('SemiFinal');
+  const [playoffOrder, setPlayoffOrder] = useState<string>('0');
+  const [placementPosition, setPlacementPosition] = useState<string>('');
+  const [playoffLabel, setPlayoffLabel] = useState<string>('');
 
   // ── UI state ─────────────────────────────────────────────────────────
   const [loading, setLoading] = useState(false);
@@ -226,7 +238,14 @@ const CreateMatchPage = ({ mode = 'season' }: CreateMatchPageProps) => {
     setSelectedGroupId('');
     setHomeTeamId('');
     setAwayTeamId('');
+    setMatchKind('group');
   }, [selectedCompetitionId]);
+
+  const handleMatchKindChange = useCallback((kind: TournamentMatchKind) => {
+    setMatchKind(kind);
+    setHomeTeamId('');
+    setAwayTeamId('');
+  }, []);
 
   const handleDivisionChange = useCallback((divisionId: string) => {
     setSelectedDivisionId(divisionId);
@@ -242,6 +261,15 @@ const CreateMatchPage = ({ mode = 'season' }: CreateMatchPageProps) => {
 
   // ── Derived: teams available in the selected division / group ────────
   const teamsAvailable = useMemo<TeamOption[]>(() => {
+    if (isTournament && matchKind === 'playoff') {
+      // Every team of the tournament, from all groups, once each.
+      const byId = new Map<string, TeamOption>();
+      tournamentGroups
+        .flatMap((group) => group.teams)
+        .forEach((team) => byId.set(team.teamId, { id: team.teamId, name: team.teamName }));
+      return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
+    }
+
     if (isTournament) {
       const group = tournamentGroups.find((g) => g.id === selectedGroupId);
 
@@ -269,7 +297,7 @@ const CreateMatchPage = ({ mode = 'season' }: CreateMatchPageProps) => {
         id: team.id,
         name: team.name,
       }));
-  }, [isTournament, tournamentGroups, selectedGroupId, selectedSeason, selectedDivisionId]);
+  }, [isTournament, matchKind, tournamentGroups, selectedGroupId, selectedSeason, selectedDivisionId]);
 
   const availableAwayTeams = useMemo(
     () => teamsAvailable.filter((team) => team.id !== homeTeamId),
@@ -326,7 +354,18 @@ const CreateMatchPage = ({ mode = 'season' }: CreateMatchPageProps) => {
       return;
     }
 
-    if (isTournament) {
+    const isPlayoffMatch: boolean = isTournament && matchKind === 'playoff';
+    const parsedOrder: number = playoffRound === 'PlacementGame' ? 0 : Number(playoffOrder);
+    const parsedPlacement: number | null = playoffRound === 'PlacementGame' && placementPosition.trim() !== ''
+      ? Number(placementPosition)
+      : null;
+
+    if (isPlayoffMatch) {
+      if (Number.isNaN(parsedOrder) || (parsedPlacement !== null && Number.isNaN(parsedPlacement))) {
+        setError(t('tournamentFormat.playoffs.manual.failed'));
+        return;
+      }
+    } else if (isTournament) {
       if (!selectedGroupId) {
         setError(t('football.matches.validation.groupRequired', 'Please select a group.'));
         return;
@@ -366,6 +405,24 @@ const CreateMatchPage = ({ mode = 'season' }: CreateMatchPageProps) => {
     setLoading(true);
 
     try {
+      if (isPlayoffMatch) {
+        await tournamentFormatService.createPlayoffMatch('football', selectedCompetitionId, {
+          round: playoffRound,
+          order: parsedOrder,
+          homeTeamId,
+          awayTeamId,
+          scheduledDateTime,
+          venue: venue.trim() || null,
+          nextMatchId: null,
+          nextMatchSlot: null,
+          placementPosition: parsedPlacement,
+          label: playoffLabel.trim() || null,
+        });
+        setSuccessMessage(t('football.matches.created', 'Match created successfully!'));
+        setTimeout(() => navigate(returnToTarget ?? listPath), 1500);
+        return;
+      }
+
       const matchData: CreateFootballMatchRequest = {
         competitionId: selectedCompetitionId,
         homeTeamId,
@@ -424,8 +481,11 @@ const CreateMatchPage = ({ mode = 'season' }: CreateMatchPageProps) => {
     ? tournamentGroups.length > 0
     : seasonDivisions.length > 0;
 
+  const isPlayoffKind: boolean = isTournament && matchKind === 'playoff';
+  const tournamentHasPlayoffs: boolean = selectedTournament?.tournamentRules?.hasPlayoffStage ?? false;
+
   const subdivisionResolved = isTournament
-    ? !!selectedGroupId
+    ? isPlayoffKind || !!selectedGroupId
     : !!selectedDivisionId;
 
   return (
@@ -492,7 +552,92 @@ const CreateMatchPage = ({ mode = 'season' }: CreateMatchPageProps) => {
                 </div>
               )}
 
-              {selectedCompetitionId && !loadingCompetitionDetails && isTournament && (
+              {selectedCompetitionId && !loadingCompetitionDetails && isTournament && selectedTournament && (
+                <div className="cm-field">
+                  <label>{t('tournamentFormat.matchKind.label')}</label>
+                  {tournamentHasPlayoffs && (
+                    <SegmentedControl<TournamentMatchKind>
+                      options={[
+                        { value: 'group', label: t('tournamentFormat.matchKind.group') },
+                        { value: 'playoff', label: t('tournamentFormat.matchKind.playoff') },
+                      ]}
+                      value={matchKind}
+                      onChange={handleMatchKindChange}
+                      ariaLabel={t('tournamentFormat.matchKind.label')}
+                      size="sm"
+                    />
+                  )}
+                  {!tournamentHasPlayoffs ? (
+                    <div className="cm-field__info">
+                      <i className="fas fa-info-circle"></i>
+                      {t('tournamentFormat.playoffs.enableHint')}
+                    </div>
+                  ) : isPlayoffKind && (
+                    <div className="cm-field__info">
+                      <i className="fas fa-info-circle"></i>
+                      {t('tournamentFormat.matchKind.playoffHint')}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {selectedCompetitionId && !loadingCompetitionDetails && isPlayoffKind && (
+                <div className="cm-field-row">
+                  <div className="cm-field">
+                    <label htmlFor="cm-playoff-round">{t('tournamentFormat.playoffs.manual.round')} *</label>
+                    <select
+                      id="cm-playoff-round"
+                      value={playoffRound}
+                      onChange={(e) => setPlayoffRound(e.target.value)}
+                      disabled={loading}
+                    >
+                      {PLAYOFF_ROUNDS.map((round) => (
+                        <option key={round} value={round}>{t(`tournamentFormat.playoffs.rounds.${round}`)}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {playoffRound === 'PlacementGame' ? (
+                    <div className="cm-field">
+                      <label htmlFor="cm-playoff-placement">{t('tournamentFormat.playoffs.manual.placementPosition')}</label>
+                      <input
+                        id="cm-playoff-placement"
+                        type="number"
+                        min={1}
+                        max={99}
+                        value={placementPosition}
+                        onChange={(e) => setPlacementPosition(e.target.value)}
+                        disabled={loading}
+                      />
+                    </div>
+                  ) : (
+                    <div className="cm-field">
+                      <label htmlFor="cm-playoff-order">{t('tournamentFormat.playoffs.manual.order')}</label>
+                      <input
+                        id="cm-playoff-order"
+                        type="number"
+                        min={0}
+                        max={63}
+                        value={playoffOrder}
+                        onChange={(e) => setPlayoffOrder(e.target.value)}
+                        disabled={loading}
+                      />
+                    </div>
+                  )}
+                  <div className="cm-field">
+                    <label htmlFor="cm-playoff-label">{t('tournamentFormat.playoffs.manual.label')}</label>
+                    <input
+                      id="cm-playoff-label"
+                      type="text"
+                      maxLength={100}
+                      value={playoffLabel}
+                      onChange={(e) => setPlayoffLabel(e.target.value)}
+                      disabled={loading}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {selectedCompetitionId && !loadingCompetitionDetails && isTournament && !isPlayoffKind && (
                 <div className="cm-field">
                   <label htmlFor="cm-group">{subdivisionLabel} *</label>
 
