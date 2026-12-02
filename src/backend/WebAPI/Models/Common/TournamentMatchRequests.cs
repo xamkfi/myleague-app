@@ -108,3 +108,35 @@ public class TournamentPlayoffMatchRequest<TRound, TSlot>
     [MaxLength(100)]
     public string? Label { get; set; }
 }
+
+/// <summary>
+/// Request model for turning a group match into a playoff or placement match.
+/// </summary>
+/// <typeparam name="TRound">Playoff round enum of the sport.</typeparam>
+public class ConvertToPlayoffMatchRequest<TRound>
+    where TRound : struct, Enum
+{
+    /// <summary>
+    /// Playoff round, for example "SemiFinal" or "PlacementGame"
+    /// </summary>
+    [Required]
+    public TRound Round { get; set; }
+
+    /// <summary>
+    /// Position of the match within its round (0-based)
+    /// </summary>
+    [Range(0, 63)]
+    public int Order { get; set; }
+
+    /// <summary>
+    /// Placing a placement game decides, for example 5
+    /// </summary>
+    [Range(1, 99)]
+    public int? PlacementPosition { get; set; }
+
+    /// <summary>
+    /// Optional label shown with the match
+    /// </summary>
+    [MaxLength(100)]
+    public string? Label { get; set; }
+}

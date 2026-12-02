@@ -83,3 +83,25 @@ public class GetHockeyTournamentPlayoffBracketQueryValidator : AbstractValidator
         RuleFor(x => x.TournamentId).NotEmpty().WithMessage("Tournament ID is required");
     }
 }
+
+/// <summary>
+/// Validator for <see cref="ConvertHockeyMatchToPlayoffMatchCommand"/>.
+/// </summary>
+public class ConvertHockeyMatchToPlayoffMatchCommandValidator : AbstractValidator<ConvertHockeyMatchToPlayoffMatchCommand>
+{
+    public ConvertHockeyMatchToPlayoffMatchCommandValidator()
+    {
+        RuleFor(x => x.TournamentId).NotEmpty();
+        RuleFor(x => x.MatchId).NotEmpty();
+        RuleFor(x => x.Round).IsInEnum().WithMessage("Playoff round is required");
+        RuleFor(x => x.Order).InclusiveBetween(0, 63).WithMessage("Order must be between 0 and 63");
+        RuleFor(x => x.Label).MaximumLength(100);
+        RuleFor(x => x.PlacementPosition)
+            .InclusiveBetween(1, 99)
+            .When(x => x.PlacementPosition.HasValue);
+        RuleFor(x => x.PlacementPosition)
+            .Null()
+            .When(x => x.Round != HockeyPlayoffRound.PlacementGame)
+            .WithMessage("Only a placement game has a placing");
+    }
+}

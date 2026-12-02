@@ -1286,6 +1286,10 @@ const EditTournamentPage = () => {
             />
           )}
 
+          {activeTab === 'matches' && !tournament.tournamentRules?.hasPlayoffStage && !isTournamentClosed && (
+            <p className="form-hint">{t('tournamentFormat.playoffs.enableHint')}</p>
+          )}
+
           {activeTab === 'matches' && tournament.tournamentRules?.hasPlayoffStage && (
             <TournamentPlayoffMatchesPanel
               sport="football"

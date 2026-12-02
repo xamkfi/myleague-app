@@ -64,8 +64,26 @@ public class HockeyTournament : HockeyCompetition
         ArgumentNullException.ThrowIfNull(tournamentRules);
         if (Status is HockeyCompetitionStatus.Completed or HockeyCompetitionStatus.Cancelled)
             throw new InvalidOperationException("Cannot update rules for a completed or cancelled tournament.");
-        if (_matches.Count > 0)
-            throw new InvalidOperationException("Cannot change tournament rules once matches have been created.");
+        if (tournamentRules.Equals(TournamentRules))
+            return;
+
+        // Matches snapshot their rules when they are created. The format, group and match rules
+        // are locked once a group match exists, and the playoff settings once a playoff match
+        // exists. The playoff settings stay editable during the group stage.
+        HockeyTournamentRules current = TournamentRules;
+        bool groupRulesChanged = tournamentRules.Format != current.Format
+            || tournamentRules.HasGroupStage != current.HasGroupStage
+            || !Equals(tournamentRules.GroupStandingRules, current.GroupStandingRules)
+            || !Equals(tournamentRules.MatchRulesOverride, current.MatchRulesOverride);
+        if (groupRulesChanged && _matches.Any(m => m.PlayoffRound is null))
+            throw new InvalidOperationException("Cannot change the group stage rules once group matches have been created.");
+
+        bool playoffRulesChanged = tournamentRules.HasPlayoffs != current.HasPlayoffs
+            || tournamentRules.HasBronzeGame != current.HasBronzeGame
+            || tournamentRules.HasPlacementGames != current.HasPlacementGames
+            || tournamentRules.TeamsAdvancingPerGroup != current.TeamsAdvancingPerGroup;
+        if (playoffRulesChanged && _matches.Any(m => m.PlayoffRound is not null))
+            throw new InvalidOperationException("Cannot change the playoff settings once playoff matches have been created.");
 
         TournamentRules = tournamentRules;
     }

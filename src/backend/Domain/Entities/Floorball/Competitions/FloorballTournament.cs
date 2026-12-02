@@ -160,8 +160,22 @@ public class FloorballTournament : FloorballCompetition
         // Once matches are scheduled the match rules (period count, OT, etc.) are snapshotted into
         // each FloorballMatch. Allowing tournament rule edits after that point would produce a
         // confusing split between the tournament's "current" rules and historical match rules.
-        if (_matches.Count > 0)
-            throw new InvalidOperationException("Cannot change tournament rules once matches have been created.");
+        if (rules.Equals(TournamentRules))
+            return;
+
+        // Matches snapshot their rules when they are created. Group-stage match rules are locked
+        // once a group match exists, and the playoff settings once a playoff match exists. The
+        // playoff settings stay editable during the group stage, so an admin can still add playoffs.
+        bool groupRulesChanged = !Equals(rules.GroupStageMatchRules, TournamentRules.GroupStageMatchRules);
+        if (groupRulesChanged && _matches.Any(m => m.PlayoffRound is null))
+            throw new InvalidOperationException("Cannot change the group stage match rules once group matches have been created.");
+
+        bool playoffRulesChanged = !Equals(rules.PlayoffMatchRules, TournamentRules.PlayoffMatchRules)
+            || rules.TeamsAdvancingPerGroup != TournamentRules.TeamsAdvancingPerGroup
+            || rules.HasPlayoffStage != TournamentRules.HasPlayoffStage
+            || rules.HasThirdPlaceMatch != TournamentRules.HasThirdPlaceMatch;
+        if (playoffRulesChanged && _matches.Any(m => m.PlayoffRound is not null))
+            throw new InvalidOperationException("Cannot change the playoff settings once playoff matches have been created.");
 
         TournamentRules = rules;
         UpdateMatchRules(rules.GroupStageMatchRules);
