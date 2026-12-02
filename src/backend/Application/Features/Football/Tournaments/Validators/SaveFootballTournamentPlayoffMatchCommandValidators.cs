@@ -56,3 +56,25 @@ public class UpdateFootballTournamentPlayoffMatchCommandValidator : AbstractVali
         RuleFor(x => x.Match).NotNull().SetValidator(new FootballPlayoffMatchInputValidator());
     }
 }
+
+/// <summary>
+/// Validator for <see cref="ConvertFootballMatchToPlayoffMatchCommand"/>.
+/// </summary>
+public class ConvertFootballMatchToPlayoffMatchCommandValidator : AbstractValidator<ConvertFootballMatchToPlayoffMatchCommand>
+{
+    public ConvertFootballMatchToPlayoffMatchCommandValidator()
+    {
+        RuleFor(x => x.CompetitionId).NotEmpty();
+        RuleFor(x => x.MatchId).NotEmpty();
+        RuleFor(x => x.Round).IsInEnum().NotEqual(FootballPlayoffRound.None).WithMessage("Playoff round is required");
+        RuleFor(x => x.Order).InclusiveBetween(0, 63).WithMessage("Order must be between 0 and 63");
+        RuleFor(x => x.Label).MaximumLength(100);
+        RuleFor(x => x.PlacementPosition)
+            .InclusiveBetween(1, 99)
+            .When(x => x.PlacementPosition.HasValue);
+        RuleFor(x => x.PlacementPosition)
+            .Null()
+            .When(x => x.Round != FootballPlayoffRound.PlacementGame)
+            .WithMessage("Only a placement game has a placing");
+    }
+}

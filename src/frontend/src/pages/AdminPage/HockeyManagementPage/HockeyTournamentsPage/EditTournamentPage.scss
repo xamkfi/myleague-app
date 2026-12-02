@@ -18,3 +18,62 @@
     border-radius: 8px;
   }
 }
+
+.hockey-playoff-section {
+  margin-bottom: 16px;
+  padding: 16px;
+}
+
+.hockey-playoff-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+
+  .form-section__title {
+    margin: 0;
+  }
+}
+
+.hockey-playoff-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hockey-playoff-section .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  &.btn-primary {
+    background-color: $color-blue-light;
+    color: $color-white;
+
+    &:hover:not(:disabled) {
+      background-color: $color-blue-medium;
+    }
+  }
+
+  &.btn-secondary {
+    background-color: $color-button-secondary;
+    color: $color-white;
+
+    &:hover:not(:disabled) {
+      background-color: $color-primary-dark;
+    }
+  }
+}

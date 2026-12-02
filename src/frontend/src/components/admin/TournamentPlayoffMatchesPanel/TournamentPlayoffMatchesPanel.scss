@@ -22,6 +22,42 @@
     }
   }
 
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+
+    &.btn-primary {
+      background-color: $color-blue-light;
+      color: $color-white;
+
+      &:hover {
+        background-color: $color-blue-medium;
+      }
+    }
+
+    &.btn-secondary {
+      background-color: $color-button-secondary;
+      color: $color-white;
+
+      &:hover {
+        background-color: $color-primary-dark;
+      }
+    }
+  }
+
   &__empty {
     margin: 0;
     font-size: 14px;

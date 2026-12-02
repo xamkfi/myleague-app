@@ -1,6 +1,7 @@
 using Application.Common;
 using Application.Features.Hockey.Competitions.Mappings;
 using Application.Features.Hockey.Matches.DTOs;
+using Application.Features.Hockey.Matches.Handlers;
 using Application.Features.Hockey.Matches.Mappings;
 using Application.Features.Hockey.Tournaments.Commands;
 using Application.Features.Hockey.Tournaments.DTOs;
@@ -65,19 +66,23 @@ public class SetHockeyTournamentStartRequirementsHandler : IRequestHandler<SetHo
 /// </summary>
 public class HockeyTournamentPlayoffMatchHandler :
     IRequestHandler<CreateHockeyTournamentPlayoffMatchCommand, Result<HockeyMatchDto>>,
-    IRequestHandler<UpdateHockeyTournamentPlayoffMatchCommand, Result<HockeyMatchDto>>
+    IRequestHandler<UpdateHockeyTournamentPlayoffMatchCommand, Result<HockeyMatchDto>>,
+    IRequestHandler<ConvertHockeyMatchToPlayoffMatchCommand, Result<HockeyMatchDto>>
 {
     private readonly IHockeyCompetitionRepository _competitionRepository;
     private readonly IHockeyUnitOfWork _unitOfWork;
+    private readonly IMediator _mediator;
     private readonly ILogger<HockeyTournamentPlayoffMatchHandler> _logger;
 
     public HockeyTournamentPlayoffMatchHandler(
         IHockeyCompetitionRepository competitionRepository,
         IHockeyUnitOfWork unitOfWork,
+        IMediator mediator,
         ILogger<HockeyTournamentPlayoffMatchHandler> logger)
     {
         _competitionRepository = competitionRepository;
         _unitOfWork = unitOfWork;
+        _mediator = mediator;
         _logger = logger;
     }
 
@@ -162,6 +167,51 @@ public class HockeyTournamentPlayoffMatchHandler :
 
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             _logger.LogInformation("Updated playoff match {MatchId} in hockey tournament {TournamentId}", match.Id, tournament.Id);
+            return Result<HockeyMatchDto>.Success(HockeyMatchMapper.ToDto(match));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Result<HockeyMatchDto>.Failure(ex.Message);
+        }
+        catch (ArgumentException ex)
+        {
+            return Result<HockeyMatchDto>.Failure(ex.Message);
+        }
+    }
+
+    public async Task<Result<HockeyMatchDto>> Handle(ConvertHockeyMatchToPlayoffMatchCommand request, CancellationToken cancellationToken)
+    {
+        HockeyTournament? tournament = await _competitionRepository.GetTournamentByIdAsync(request.TournamentId);
+        if (tournament is null)
+        {
+            return Result<HockeyMatchDto>.NotFound("HockeyTournament", request.TournamentId);
+        }
+
+        HockeyMatch? match = tournament.Matches.FirstOrDefault(item => item.Id == request.MatchId);
+        if (match is null)
+        {
+            return Result<HockeyMatchDto>.NotFound("HockeyMatch", request.MatchId);
+        }
+
+        try
+        {
+            tournament.EnsureCanAddPlayoffMatch();
+            if (request.Round != HockeyPlayoffRound.PlacementGame
+                && tournament.Matches.Any(m => m.Id != match.Id && m.PlayoffRound == request.Round && m.PlayoffMatchOrder == request.Order))
+            {
+                return Result<HockeyMatchDto>.Failure($"The tournament already has a {request.Round} match with order {request.Order}.");
+            }
+
+            // The statistics of the group the match leaves must be recalculated, so keep its
+            // scopes from before the change.
+            HockeyMatchDto before = HockeyMatchMapper.ToDto(match);
+            match.ConvertToPlayoffMatch(request.Round, request.Order, request.PlacementPosition, request.Label);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            await HockeyMatchHandlerSupport.RecalculateCompetitionStatisticsAsync(_mediator, _logger, before, cancellationToken);
+            _logger.LogInformation(
+                "Converted group match {MatchId} to {Round} #{Order} in hockey tournament {TournamentId}",
+                match.Id, request.Round, request.Order, tournament.Id);
             return Result<HockeyMatchDto>.Success(HockeyMatchMapper.ToDto(match));
         }
         catch (InvalidOperationException ex)
