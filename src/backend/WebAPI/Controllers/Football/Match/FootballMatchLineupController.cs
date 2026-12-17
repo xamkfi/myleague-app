@@ -1,3 +1,5 @@
+using Application.Features.Football.Matches.Queries;
+using Application.Features.Common.Shared.DTOs;
 using Domain.Constants;
 using Application.Common;
 using Application.Features.Football.Matches.Commands;
@@ -30,6 +32,22 @@ public class FootballMatchLineupController : BaseApiController
     {
         _mediator = mediator;
         _logger = logger;
+    }
+
+    /// <summary>
+    /// Gets the lineup the team used in its previous match, for copying into this one.
+    /// </summary>
+    [HttpGet("previous-lineup")]
+    [ProducesResponseType(typeof(ApiResponse<PreviousLineupDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<PreviousLineupDto>>> GetPreviousLineup(
+        Guid matchId,
+        Guid teamId,
+        CancellationToken cancellationToken)
+    {
+        Result<PreviousLineupDto> result = await _mediator.Send(
+            new GetPreviousFootballLineupQuery(matchId, teamId), cancellationToken);
+        return HandleResult(result, "Previous lineup retrieved", "Match not found");
     }
 
     /// <summary>

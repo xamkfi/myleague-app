@@ -264,4 +264,21 @@ public interface IFloorballMatchRepository
         Guid competitionId,
         IEnumerable<Guid> teamIds,
         CancellationToken cancellationToken = default);
-} 
+    /// <summary>
+    /// Gets the players credited with a goal or an assist in the competition's matches, one entry per credit.
+    /// Own goals credit nobody.
+    /// </summary>
+    Task<(IReadOnlyList<Guid> ScorerIds, IReadOnlyList<Guid> AssistIds)> GetCareerCreditsByCompetitionIdAsync(
+        Guid competitionId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// The team's latest non-cancelled match scheduled no later than <paramref name="before"/>, other than
+    /// <paramref name="matchId"/>, that has a lineup for the team. Read-only.
+    /// </summary>
+    Task<FloorballMatch?> GetPreviousWithLineupAsync(
+        Guid teamId,
+        Guid matchId,
+        DateTime before,
+        CancellationToken cancellationToken = default);
+}

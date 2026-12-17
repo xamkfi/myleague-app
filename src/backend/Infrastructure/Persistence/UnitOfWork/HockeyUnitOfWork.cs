@@ -1,3 +1,6 @@
+using System.Threading.Tasks;
+using System.Threading;
+using System;
 using Domain.Repositories.Hockey;
 using MyLeague.Infrastructure.Persistence.Contexts;
 
@@ -19,4 +22,6 @@ public class HockeyUnitOfWork : IHockeyUnitOfWork
     {
         return await UniqueConstraint.SaveChangesAsync(_dbContext, cancellationToken);
     }
+    public Task ExecuteInTransactionAsync(Func<CancellationToken, Task> work, CancellationToken cancellationToken = default) =>
+        UnitOfWorkTransaction.ExecuteAsync(_dbContext, work, cancellationToken);
 }

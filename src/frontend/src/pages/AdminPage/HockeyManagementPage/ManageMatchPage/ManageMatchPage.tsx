@@ -78,6 +78,9 @@ import './ManageMatchPage.scss';
 
 type EventFormKind = 'goal' | 'penalty' | 'shot' | 'faceoff' | null;
 
+/** Minimum gap between two quick-save key presses for the same goalie. */
+const QUICK_SAVE_THROTTLE_MS = 250;
+
 function theoreticalPeriodStartSeconds(
   period: number,
   overtimePeriodNumber: number,
@@ -153,6 +156,9 @@ function ManageHockeyMatchContent({ match, setMatch, onClose, mode }: ManageHock
   // one request per player and per person across the whole league.
   const matchTeamIdsRef = useRef<string[]>([]);
   matchTeamIdsRef.current = match.matchTeams.map((side) => side.teamId);
+  // Quick saves are sent one at a time, so fast key presses cannot collide on the server.
+  const quickSaveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const lastQuickSaveRef = useRef<Record<string, number>>({});
   const eventStampRef = useRef<{ periodNumber: number; timeInSeconds: number } | null>(null);
 
   const getElapsedSeconds = useCallback((): number => {
@@ -403,6 +409,12 @@ function ManageHockeyMatchContent({ match, setMatch, onClose, mode }: ManageHock
   const awayFormPlayers = toFormPlayers(away?.activePlayers ?? [], playerNames);
   const finished = isHockeyMatchFinished(match.status);
   const canRecord = isHockeyMatchLive(match.status);
+  // Keyboard shortcuts stay off while any dialog or form is open.
+  const isDialogOpen = Boolean(
+    eventForm || isLineupDialogOpen || missedPenaltySideId || showDecisionDialog || showFinalResultDialog
+      || bulkSaveGoalieSideId || pendingDelete || showFinishConfirm || showReopenConfirm || showRevertConfirm
+      || periodManagement.showEndPeriodConfirmation,
+  );
   // Tournaments can drop the goalie requirement, for example when they only record results.
   const requiresGoalies: boolean = match.requiresLineupToStart !== false;
   const canEnterFinalResult: boolean = !finished
@@ -564,6 +576,34 @@ function ManageHockeyMatchContent({ match, setMatch, onClose, mode }: ManageHock
     }
     setBulkSaveError(null);
     setBulkSaveGoalieSideId(goalieSideId);
+  };
+
+  const recordQuickSave = (goalieSideId: string): void => {
+    const goalieSide = match.matchTeams.find((side) => side.id === goalieSideId);
+    const shootingSide = match.matchTeams.find((side) => side.id !== goalieSideId);
+    const goalieId = hockeyActiveGoalieId(goalieSide);
+    if (!goalieId || !shootingSide) {
+      setError(t('hockey.matches.manage.bulkSavesNeedGoalie', 'This team has no goalie in the lineup.'));
+      return;
+    }
+    const now = Date.now();
+    if (now - (lastQuickSaveRef.current[goalieSideId] ?? 0) < QUICK_SAVE_THROTTLE_MS) {
+      return;
+    }
+    lastQuickSaveRef.current[goalieSideId] = now;
+    // Stamp at the key press, not when the queued request is sent.
+    const periodNumber = timer.currentPeriod;
+    const timeInSeconds = getInPeriodSeconds();
+    quickSaveQueueRef.current = quickSaveQueueRef.current.then(() =>
+      run(() => hockeyMatchService.recordShot(match.id, {
+        shootingMatchTeamId: shootingSide.id,
+        periodNumber,
+        timeInSeconds,
+        shotResult: 'Saved',
+        countsAsShotOnGoal: true,
+        goalieActivePlayerId: goalieId,
+        description: 'Saved',
+      })));
   };
 
   const closeBulkSaveForm = (): void => {
@@ -729,7 +769,7 @@ function ManageHockeyMatchContent({ match, setMatch, onClose, mode }: ManageHock
             canEndPeriod={periodManagement.canEndPeriod}
             getPeriodControlButtonText={periodManagement.getPeriodControlButtonText}
             getPeriodControlAction={periodManagement.getPeriodControlAction}
-            keybindsEnabled={!eventForm && !isLineupDialogOpen && !missedPenaltySideId && !showDecisionDialog}
+            keybindsEnabled={!isDialogOpen}
             isStartMatchDisabled={(requiresGoalies && (!homeGoalieId || !awayGoalieId)) || !match.homeTeamId || !match.awayTeamId}
             startDisabledReason={
               !match.homeTeamId || !match.awayTeamId
@@ -775,9 +815,10 @@ function ManageHockeyMatchContent({ match, setMatch, onClose, mode }: ManageHock
             onShowShotForm={(teamId) => openEventForm('shot', match.matchTeams.find((side) => side.id === teamId))}
             onShowMissedPenaltyForm={setMissedPenaltySideId}
             onShowBulkSaveForm={openBulkSaveForm}
+            onQuickSave={recordQuickSave}
             onShowFaceoffForm={openFaceoffForm}
             onRecordOffside={() => void recordOffside()}
-            keybindsEnabled={!eventForm && !isLineupDialogOpen && !missedPenaltySideId && !showDecisionDialog && canRecord}
+            keybindsEnabled={!isDialogOpen && canRecord}
           />
           <ActiveRosterCard
             leftTeamName={leftName}

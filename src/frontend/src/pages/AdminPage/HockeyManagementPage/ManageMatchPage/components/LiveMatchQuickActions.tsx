@@ -17,6 +17,8 @@ interface LiveMatchQuickActionsProps {
   onShowMissedPenaltyForm: (teamId: string) => void;
   /** Opens the bulk dialog for saves made by the goalie of `teamId`. */
   onShowBulkSaveForm?: (teamId: string) => void;
+  /** Records one save by the goalie of `teamId`, without opening a form. */
+  onQuickSave: (teamId: string) => void;
   onShowFaceoffForm: () => void;
   onRecordOffside: () => void;
   keybindsEnabled?: boolean;
@@ -34,6 +36,7 @@ function LiveMatchQuickActions({
   onShowShotForm,
   onShowMissedPenaltyForm,
   onShowBulkSaveForm,
+  onQuickSave,
   onShowFaceoffForm,
   onRecordOffside,
   keybindsEnabled,
@@ -47,19 +50,23 @@ function LiveMatchQuickActions({
     }
     const handleKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null;
+      // Leave browser shortcuts such as Ctrl+R and Ctrl+F alone, and ignore a held-down key.
+      if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) {
+        return;
+      }
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)) {
         return;
       }
       if (event.key === 'q' || event.key === 'Q') {
         if (leftTeamId) {
           event.preventDefault();
-          onShowShotForm(leftTeamId);
+          onQuickSave(leftTeamId);
         }
       }
       if (event.key === 'r' || event.key === 'R') {
         if (rightTeamId) {
           event.preventDefault();
-          onShowShotForm(rightTeamId);
+          onQuickSave(rightTeamId);
         }
       }
       if (event.key === 'o' || event.key === 'O') {
@@ -73,10 +80,22 @@ function LiveMatchQuickActions({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [keybindsEnabled, canRecord, leftTeamId, rightTeamId, onShowShotForm, onRecordOffside, onShowFaceoffForm]);
+  }, [keybindsEnabled, canRecord, leftTeamId, rightTeamId, onQuickSave, onRecordOffside, onShowFaceoffForm]);
 
-  const renderTeamActions = (teamId: string | undefined, shotKeyLabel: string) => (
+  const renderTeamActions = (teamId: string | undefined, saveKeyLabel: string) => (
     <div className="team-actions">
+      <button
+        type="button"
+        onClick={() => teamId && onQuickSave(teamId)}
+        className="action-btn goalie-saves-btn"
+        disabled={loading || !canRecord || !teamId}
+      >
+        <span className="btn-label">{t('hockey.matches.manage.quickSave', 'Save')}</span>
+        <span className="btn-meta">
+          <span className={`btn-key ${keybindsEnabled ? '' : 'disabled'}`}>({saveKeyLabel})</span>
+          <span className="btn-icon" aria-hidden="true">🧤</span>
+        </span>
+      </button>
       <button
         type="button"
         onClick={() => teamId && onShowShotForm(teamId)}
@@ -84,10 +103,7 @@ function LiveMatchQuickActions({
         disabled={loading || !canRecord || !teamId}
       >
         <span className="btn-label">{t('hockey.matches.shot', 'Record Shot')}</span>
-        <span className="btn-meta">
-          <span className={`btn-key ${keybindsEnabled ? '' : 'disabled'}`}>({shotKeyLabel})</span>
-          <span className="btn-icon" aria-hidden="true">🏒</span>
-        </span>
+        <span className="btn-icon" aria-hidden="true">🏒</span>
       </button>
       {onShowBulkSaveForm && (
         <button

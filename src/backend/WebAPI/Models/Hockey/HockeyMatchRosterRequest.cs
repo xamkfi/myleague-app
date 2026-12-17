@@ -27,6 +27,11 @@ public class ConfirmHockeyMatchRosterRequest
     public List<Guid> TeamPlayerIds { get; set; } = new();
 
     /// <summary>
+    /// The team player who keeps goal in this match. Any dressed player is allowed. Optional.
+    /// </summary>
+    public Guid? GoalieTeamPlayerId { get; set; }
+
+    /// <summary>
     /// Confirmed By User Id.
     /// </summary>
     public Guid? ConfirmedByUserId { get; set; }

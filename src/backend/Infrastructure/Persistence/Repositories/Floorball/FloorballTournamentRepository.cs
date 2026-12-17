@@ -255,5 +255,12 @@ namespace MyLeague.Infrastructure.Persistence.Repositories.Floorball
             _entities.Remove(tournament);
             await Task.CompletedTask;
         }
+    /// <inheritdoc />
+    public async Task DeleteCompetitionRostersAsync(Guid competitionId, CancellationToken ct = default)
+    {
+        await _dbContext.FloorballTeamPlayers
+            .Where(player => player.CompetitionId == competitionId)
+            .ExecuteDeleteAsync(ct);
+    }
     }
 }

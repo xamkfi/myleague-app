@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -14,4 +15,8 @@ public interface IFloorballUnitOfWork
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>The number of state entries written to the database</returns>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
-} 
+    /// <summary>
+    /// Runs <paramref name="work"/> in one transaction, so it is applied completely or not at all
+    /// </summary>
+    Task ExecuteInTransactionAsync(Func<CancellationToken, Task> work, CancellationToken cancellationToken = default);
+}

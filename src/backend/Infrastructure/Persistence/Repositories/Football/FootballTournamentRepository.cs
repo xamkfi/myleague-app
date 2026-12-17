@@ -250,5 +250,12 @@ namespace MyLeague.Infrastructure.Persistence.Repositories.Football
             _entities.Remove(tournament);
             await Task.CompletedTask;
         }
+    /// <inheritdoc />
+    public async Task DeleteCompetitionRostersAsync(Guid competitionId, CancellationToken ct = default)
+    {
+        await _dbContext.FootballTeamPlayers
+            .Where(player => player.CompetitionId == competitionId)
+            .ExecuteDeleteAsync(ct);
+    }
     }
 }

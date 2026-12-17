@@ -118,4 +118,14 @@ public interface IHockeyMatchRepository
         CancellationToken cancellationToken = default,
         IReadOnlyCollection<HockeyMatchStatus>? statuses = null,
         bool activeSeasonsOnly = false);
+
+    /// <summary>
+    /// The team's latest non-cancelled match scheduled no later than <paramref name="before"/>, other than
+    /// <paramref name="matchId"/>, that has a lineup for the team. Read-only.
+    /// </summary>
+    Task<HockeyMatch?> GetPreviousWithLineupAsync(
+        Guid teamId,
+        Guid matchId,
+        DateTime before,
+        CancellationToken cancellationToken = default);
 }

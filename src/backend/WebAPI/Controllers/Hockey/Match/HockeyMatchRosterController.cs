@@ -1,3 +1,4 @@
+using Application.Features.Common.Shared.DTOs;
 using Application.Common;
 using Application.Features.Hockey.Matches.Commands;
 using Application.Features.Hockey.Matches.DTOs;
@@ -32,6 +33,23 @@ public class HockeyMatchRosterController : BaseApiController
     }
 
     /// <summary>
+    /// Gets the lineup the team used in its previous match, for copying into this one.
+    /// </summary>
+    [Authorize(Roles = AuthRoles.MatchOperators)]
+    [HttpGet("{matchId:guid}/teams/{teamId:guid}/previous-lineup")]
+    [ProducesResponseType(typeof(ApiResponse<PreviousLineupDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<PreviousLineupDto>>> GetPreviousLineup(
+        Guid matchId,
+        Guid teamId,
+        CancellationToken cancellationToken)
+    {
+        Result<PreviousLineupDto> result = await _mediator.Send(
+            new GetPreviousHockeyLineupQuery(matchId, teamId), cancellationToken);
+        return HandleResult(result, "Previous lineup retrieved", "Match not found");
+    }
+
+    /// <summary>
     /// Sets and confirms the roster for one match side.
     /// </summary>
     [Authorize(Roles = AuthRoles.MatchOperators)]
@@ -47,7 +65,8 @@ public class HockeyMatchRosterController : BaseApiController
             request.MatchTeamId,
             request.TeamPlayerIds,
             request.ConfirmedByUserId,
-            request.Source), cancellationToken);
+            request.Source,
+            request.GoalieTeamPlayerId), cancellationToken);
 
         return HandleResult(result, "Hockey match roster confirmed successfully", "Failed to confirm roster");
     }

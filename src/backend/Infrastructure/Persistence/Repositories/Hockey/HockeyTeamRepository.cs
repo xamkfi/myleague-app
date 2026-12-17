@@ -48,6 +48,14 @@ public class HockeyTeamRepository : IHockeyTeamRepository
             .ToDictionaryAsync(t => t.Id, cancellationToken);
     }
 
+    public async Task<IReadOnlyList<HockeyTeam>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken = default) =>
+        await _dbContext.HockeyTeams
+            .AsNoTracking()
+            .Where(team => ids.Contains(team.Id))
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyDictionary<Guid, string>> GetNamesByIdsAsync(
         IReadOnlyCollection<Guid> ids,
         CancellationToken cancellationToken = default)

@@ -1,0 +1,31 @@
+.copy-lineup {
+  margin: 0 0 12px;
+
+  &__button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border: 1px solid #1f4e96;
+    border-radius: 6px;
+    background: #fff;
+    color: #1f4e96;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: #eef3fb;
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+  }
+
+  &__message {
+    margin: 6px 0 0;
+    font-size: 0.85rem;
+    color: #44506a;
+  }
+}

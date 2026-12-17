@@ -147,9 +147,9 @@ export const floorballTournamentService = {
     }
   },
 
-  delete: async (id: string): Promise<void> => {
+  delete: async (id: string, force = false): Promise<void> => {
     try {
-      const response = await authFetch(`${API_URL}/FloorballTournament/${id}`, {
+      const response = await authFetch(`${API_URL}/FloorballTournament/${id}${force ? '?force=true' : ''}`, {
         method: 'DELETE',
       });
 

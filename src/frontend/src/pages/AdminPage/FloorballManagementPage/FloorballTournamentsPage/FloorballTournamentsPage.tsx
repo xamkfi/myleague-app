@@ -38,12 +38,12 @@ const FloorballTournamentsPage = () => {
   const [deleting, setDeleting] = useState<boolean>(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const confirmDelete = async (): Promise<void> => {
+  const confirmDelete = async (force: boolean): Promise<void> => {
     if (!pendingDelete) return;
     setDeleting(true);
     setDeleteError(null);
     try {
-      await floorballTournamentService.delete(pendingDelete.id);
+      await floorballTournamentService.delete(pendingDelete.id, force);
       setPendingDelete(null);
       await loadTournaments({ silent: true });
     } catch (err) {
@@ -116,7 +116,7 @@ const FloorballTournamentsPage = () => {
             }}
             deleting={deleting}
             error={deleteError}
-            onConfirm={() => { void confirmDelete(); }}
+            onConfirm={(force) => { void confirmDelete(force); }}
             onCancel={() => {
               if (!deleting) setPendingDelete(null);
             }}

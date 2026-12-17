@@ -1,4 +1,12 @@
 {
+  "copyLineup": {
+    "button": "Copy previous lineup",
+    "none": "This team has no earlier lineup.",
+    "copied": "Copied from the match on {{date}}. Check it and save.",
+    "missing_one": "{{count}} player is not on this competition's roster and was not copied.",
+    "missing_other": "{{count}} players are not on this competition's roster and were not copied.",
+    "failed": "Failed to load the previous lineup."
+  },
   "matchTimer": {
     "play": "Start clock",
     "pause": "Pause clock",
@@ -2536,7 +2544,8 @@
       "title": "Delete tournament",
       "message": "Delete the tournament \"{{name}}\"?",
       "draftDetail": "This draft is removed as a whole, including its groups, team links and {{matchCount}} matches.",
-      "matchesBlock": "This tournament has {{matchCount}} matches. Remove those matches before deleting the tournament.",
+      "forceDetail": "This also deletes {{matchCount}} matches, their results and the statistics earned in them. This cannot be undone.",
+      "typeName": "Type the tournament name \"{{name}}\" to confirm",
       "teamsWarning": "This tournament has {{count}} teams.",
       "warning": "This cannot be undone.",
       "noGroups": "No groups",
@@ -3830,6 +3839,7 @@
       "manage": {
         "bulkSavesTitle": "Record this team's goalie saves at once",
         "bulkSavesNeedGoalie": "This team has no goalie in the lineup.",
+        "quickSave": "Save",
         "goalieSaves": "Goalie saves",
         "deleteBulkSaves_one": "Delete {{count}} save",
         "deleteBulkSaves_other": "Delete {{count}} saves",

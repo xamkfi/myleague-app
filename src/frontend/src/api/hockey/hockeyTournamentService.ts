@@ -119,8 +119,10 @@ export const hockeyTournamentService = {
       { method: 'POST', ...jsonBody({ competitionTeamId, seed }) },
     ),
 
-  delete: (id: string): Promise<void> =>
-    hockeyRequestVoid(`/HockeyTournament/${id}`, 'Failed to delete tournament', { method: 'DELETE' }),
+  delete: (id: string, force = false): Promise<void> =>
+    hockeyRequestVoid(`/HockeyTournament/${id}${force ? '?force=true' : ''}`, 'Failed to delete tournament', {
+      method: 'DELETE',
+    }),
 
   removeTeamFromGroup: (
     tournamentId: string,

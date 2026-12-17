@@ -194,6 +194,24 @@ public class HockeyTournamentController : BaseApiController
             "Failed to open hockey tournament registration");
 
     /// <summary>
+    /// Deletes a hockey tournament.
+    /// </summary>
+    /// <param name="tournamentId">Tournament ID.</param>
+    /// <param name="force">Also delete the matches, including played ones, with their statistics.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    [Authorize(Roles = AuthRoles.AdminOnly)]
+    [HttpDelete("{tournamentId:guid}")]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ApiResponse>> Delete(
+        Guid tournamentId,
+        [FromQuery] bool force = false,
+        CancellationToken cancellationToken = default) =>
+        HandleVoidResult(
+            await _mediator.Send(new DeleteHockeyTournamentCommand(tournamentId, force), cancellationToken),
+            "Hockey tournament deleted successfully",
+            "Failed to delete hockey tournament");
+
+    /// <summary>
     /// Activates a hockey tournament.
     /// </summary>
     [Authorize(Roles = AuthRoles.AdminOnly)]
