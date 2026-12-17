@@ -15,10 +15,14 @@ import { FootballPosition } from '../../../types/football/footballTypes';
 import type { ClubAdminSport } from '../../../types/clubAdmin/clubAdminTypes';
 import { loadHockeyRosterNameMaps, loadTeamNameMap } from '../../../utils/hockeyLookups';
 import GoalieSearchSelect from './components/GoalieSearchSelect';
+import CopyPreviousLineupButton from '../../../components/match/CopyPreviousLineupButton';
+import { previousLineupService, type PreviousLineup } from '../../../api/common/previousLineupService';
 import './ClubAdminMatchRosterPage.scss';
 
 interface RosterPlayerOption {
   playerId: string;
+  /** Career player id. Differs from playerId in hockey, where rows are keyed by roster entry. */
+  careerPlayerId: string;
   playerName: string;
   jerseyNumber: number | null;
   defaultPosition: string;
@@ -132,6 +136,7 @@ function ClubAdminMatchRosterPage() {
         const activeRoster = team.roster.filter((p) => p.isActive);
         setPlayers(activeRoster.map((p) => ({
           playerId: p.id,
+          careerPlayerId: p.playerId,
           playerName: names.byTeamPlayerId.get(p.id) ?? p.playerId.slice(0, 8),
           jerseyNumber: p.jerseyNumber ?? null,
           defaultPosition: p.position,
@@ -166,6 +171,7 @@ function ClubAdminMatchRosterPage() {
         const activeRoster = uniqueRosterRows(team.roster);
         setPlayers(activeRoster.map((p) => ({
           playerId: p.playerId,
+          careerPlayerId: p.playerId,
           playerName: p.playerName,
           jerseyNumber: p.jerseyNumber ?? null,
           defaultPosition: p.position,
@@ -200,6 +206,7 @@ function ClubAdminMatchRosterPage() {
         const activeRoster = uniqueRosterRows(team.roster);
         setPlayers(activeRoster.map((p) => ({
           playerId: p.playerId,
+          careerPlayerId: p.playerId,
           playerName: p.playerName,
           jerseyNumber: p.jerseyNumber ?? null,
           defaultPosition: p.position,
@@ -274,6 +281,29 @@ function ClubAdminMatchRosterPage() {
       ...prev,
       [playerId]: { ...prev[playerId], position },
     }));
+  };
+
+  /** Fills the selection from the team's previous lineup. Nothing is saved yet. */
+  const copyLineup = (lineup: PreviousLineup): number => {
+    const previous = new Map(lineup.players.map((entry) => [entry.playerId, entry]));
+    const known = new Set(players.map((player) => player.careerPlayerId));
+    const previousIds = [...previous.keys()];
+    if (lineup.goaliePlayerId && isFloorball) previousIds.push(lineup.goaliePlayerId);
+    setSelections((prev) => {
+      const next: Record<string, SelectionState> = { ...prev };
+      for (const player of players) {
+        const entry = previous.get(player.careerPlayerId);
+        next[player.playerId] = {
+          selected: entry !== undefined,
+          position: entry && !isHockey ? entry.position : prev[player.playerId].position,
+        };
+      }
+      return next;
+    });
+    if (isFloorball && lineup.goaliePlayerId && known.has(lineup.goaliePlayerId)) {
+      setGoalieId(lineup.goaliePlayerId);
+    }
+    return previousIds.filter((id) => !known.has(id)).length;
   };
 
   const handleSave = async () => {
@@ -393,6 +423,14 @@ function ClubAdminMatchRosterPage() {
                     ? t('clubAdmin.floorballRosterHint', 'Select the field players for this match and set their role. The goalie is selected separately above.')
                     : t('clubAdmin.footballRosterHint', 'Select the players for this match and set their position.')}
               </p>
+
+              {sport && teamId && matchId && (
+                <CopyPreviousLineupButton
+                  load={() => previousLineupService.getForClubAdmin(sport, matchId, teamId)}
+                  onCopy={copyLineup}
+                  disabled={isSaving}
+                />
+              )}
 
               <div className="club-admin-roster-toolbar">
                 <SearchField

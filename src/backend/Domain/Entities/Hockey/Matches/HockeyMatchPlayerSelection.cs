@@ -67,7 +67,7 @@ public class HockeyMatchPlayerSelection : BaseEntity
 
             existing.Reactivate();
             existing.UpdateSnapshot(
-                jerseyNumber ?? teamPlayer.JerseyNumber ?? 0,
+                jerseyNumber ?? teamPlayer.JerseyNumber,
                 position ?? teamPlayer.Position,
                 captainRole ?? teamPlayer.CaptainRole,
                 isStartingPlayer,
@@ -79,13 +79,10 @@ public class HockeyMatchPlayerSelection : BaseEntity
             return existing;
         }
 
-        int resolvedJersey = jerseyNumber ?? teamPlayer.JerseyNumber
-            ?? throw new InvalidOperationException("Jersey number is required when the team player has none assigned.");
-
         HockeyMatchActivePlayer activePlayer = new(
             Id,
             teamPlayer.Id,
-            resolvedJersey,
+            jerseyNumber ?? teamPlayer.JerseyNumber,
             position ?? teamPlayer.Position,
             captainRole ?? teamPlayer.CaptainRole,
             isStartingPlayer,

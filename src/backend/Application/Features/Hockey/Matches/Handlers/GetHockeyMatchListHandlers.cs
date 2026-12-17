@@ -1,3 +1,6 @@
+using Domain.Repositories.Common;
+using Domain.Entities.Hockey.Teams;
+using Domain.Entities.Common;
 using Application.Common;
 using Application.Features.Hockey.Matches.DTOs;
 using Application.Features.Hockey.Matches.Mappings;
@@ -335,17 +338,20 @@ public class GetHockeyMatchesHandler
 {
     private readonly IHockeyMatchRepository _matchRepository;
     private readonly IHockeyTeamRepository _teamRepository;
+    private readonly IClubRepository _clubRepository;
     private readonly IPaginationService _paginationService;
     private readonly ILogger<GetHockeyMatchesHandler> _logger;
 
     public GetHockeyMatchesHandler(
         IHockeyMatchRepository matchRepository,
         IHockeyTeamRepository teamRepository,
+        IClubRepository clubRepository,
         IPaginationService paginationService,
         ILogger<GetHockeyMatchesHandler> logger)
     {
         _matchRepository = matchRepository;
         _teamRepository = teamRepository;
+        _clubRepository = clubRepository;
         _paginationService = paginationService;
         _logger = logger;
     }
@@ -381,12 +387,27 @@ public class GetHockeyMatchesHandler
                 .Distinct()
                 .ToList();
 
-            IReadOnlyDictionary<Guid, string> teamNames = teamIds.Count == 0
-                ? new Dictionary<Guid, string>()
-                : await _teamRepository.GetNamesByIdsAsync(teamIds, cancellationToken);
+            IReadOnlyList<HockeyTeam> teams = teamIds.Count == 0
+                ? []
+                : await _teamRepository.GetByIdsAsync(teamIds, cancellationToken);
+            Dictionary<Guid, Club> clubs = teams.Count == 0
+                ? new Dictionary<Guid, Club>()
+                : await _clubRepository.GetByIdsAsync(teams.Select(team => team.ClubId).Distinct(), cancellationToken);
+
+            Dictionary<Guid, string> teamNames = teams.ToDictionary(team => team.Id, team => team.Name);
+            Dictionary<Guid, string> teamLogos = new();
+            foreach (HockeyTeam team in teams)
+            {
+                string? logo = PublicLogoUrl.OmitPlaceholder(
+                    team.GetEffectiveLogoUrl(clubs.GetValueOrDefault(team.ClubId)?.LogoUrl))?.ToString();
+                if (logo is not null)
+                {
+                    teamLogos[team.Id] = logo;
+                }
+            }
 
             IReadOnlyList<HockeyMatchListDto> items =
-                HockeyMatchListMapper.ToDtos(pagedMatches.Items, teamNames);
+                HockeyMatchListMapper.ToDtos(pagedMatches.Items, teamNames, teamLogos);
 
             return Result<PagedResult<HockeyMatchListDto>>.Success(
                 PagedResult.Create(items, pagedMatches.TotalCount, pagedMatches.Page, pagedMatches.PageSize));

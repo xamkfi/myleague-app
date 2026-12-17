@@ -103,7 +103,8 @@ public static class HockeyRosterValidationService
         }
 
         IEnumerable<IGrouping<int, HockeyMatchActivePlayer>> duplicateJerseys = dressed
-            .GroupBy(p => p.JerseyNumber)
+            .Where(p => p.JerseyNumber is not null)
+            .GroupBy(p => p.JerseyNumber!.Value)
             .Where(g => g.Count() > 1);
         foreach (IGrouping<int, HockeyMatchActivePlayer> group in duplicateJerseys)
             errors.Add($"Jersey number {group.Key} is used more than once in the match roster.");

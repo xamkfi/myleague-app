@@ -67,7 +67,7 @@ public record HockeyMatchTeamDto(
 public record HockeyMatchActivePlayerDto(
     Guid Id,
     Guid TeamPlayerId,
-    int JerseyNumber,
+    int? JerseyNumber,
     string Position,
     bool IsActive,
     bool IsStartingPlayer,

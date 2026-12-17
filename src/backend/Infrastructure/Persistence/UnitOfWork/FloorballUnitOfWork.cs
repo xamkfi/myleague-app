@@ -1,3 +1,4 @@
+using System;
 using Domain.Repositories.Floorball;
 using MyLeague.Infrastructure.Persistence.Contexts;
 using System.Threading;
@@ -30,4 +31,6 @@ public class FloorballUnitOfWork : IFloorballUnitOfWork
     {
         return await UniqueConstraint.SaveChangesAsync(_dbContext, cancellationToken);
     }
-} 
+    public Task ExecuteInTransactionAsync(Func<CancellationToken, Task> work, CancellationToken cancellationToken = default) =>
+        UnitOfWorkTransaction.ExecuteAsync(_dbContext, work, cancellationToken);
+}

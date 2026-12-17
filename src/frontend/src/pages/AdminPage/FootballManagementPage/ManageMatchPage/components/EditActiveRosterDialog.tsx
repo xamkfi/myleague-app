@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, ReactElement } from 'react';
+import type { ChangeEvent, ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { footballMatchService } from '../../../../../api/football/footballMatchService';
 import { footballTeamService } from '../../../../../api/football/footballTeamService';
@@ -20,6 +20,8 @@ import {
   resolveMatchRules,
   type LineupProblem,
 } from '../utils/lineupValidation';
+import CopyPreviousLineupButton from '../../../../../components/match/CopyPreviousLineupButton';
+import { previousLineupService, type PreviousLineup } from '../../../../../api/common/previousLineupService';
 import './EditActiveRosterDialog.scss';
 
 interface EditActiveRosterDialogProps {
@@ -91,6 +93,7 @@ const selectedEntries = (state: TeamLineupMap): PlayerLineupState[] =>
   [...state.values()].filter((entry) => entry.isSelected);
 
 interface TeamColumnProps {
+  copyLineupButton: ReactNode;
   teamLabel: string;
   players: FootballPlayerDto[];
   state: TeamLineupMap;
@@ -109,6 +112,7 @@ type PendingLoanAction =
   | { kind: 'players'; side: 'home' | 'away'; count: number };
 
 const TeamColumn = ({
+  copyLineupButton,
   teamLabel,
   players,
   state,
@@ -151,6 +155,7 @@ const TeamColumn = ({
           {t('football.matches.lineup.playerCount', '{{count}} players', { count: selected.length })}
         </span>
       </div>
+      {copyLineupButton}
 
       <button
         type="button"
@@ -368,6 +373,26 @@ const EditActiveRosterDialog = ({
     [],
   );
 
+  /** Fills one side from the team's previous lineup, keeping sent-off players and players with events. */
+  const copyLineup = (side: 'home' | 'away', lineup: PreviousLineup): number => {
+    const previous = new Map(lineup.players.map((entry) => [entry.playerId, entry]));
+    const roster = new Set((side === 'home' ? homePlayers : awayPlayers).map((player) => player.id));
+    updateTeamState(side, (prev) => {
+      const next: TeamLineupMap = new Map();
+      for (const [playerId, entry] of prev) {
+        const locked = entry.isSelected && (entry.isSentOff || lockedPlayerIds.has(playerId));
+        const source = previous.get(playerId);
+        next.set(playerId, {
+          ...entry,
+          position: source && !locked ? lineupPositionOrDefault(source.position as FootballPosition) : entry.position,
+          isSelected: locked || source !== undefined,
+        });
+      }
+      return next;
+    });
+    return lineup.players.filter((entry) => !roster.has(entry.playerId)).length;
+  };
+
   const toggleSelected = useCallback((side: 'home' | 'away', playerId: string): void => {
     updateTeamState(side, (prev) => {
       const current = prev.get(playerId);
@@ -573,6 +598,12 @@ const EditActiveRosterDialog = ({
 
         <div className="eard-body">
           <TeamColumn
+            copyLineupButton={(
+              <CopyPreviousLineupButton
+                load={() => previousLineupService.get('football', matchId, homeTeamId)}
+                onCopy={(lineup) => copyLineup('home', lineup)}
+              />
+            )}
             teamLabel={homeTeamName}
             players={homePlayers}
             state={homeState}
@@ -586,6 +617,12 @@ const EditActiveRosterDialog = ({
             loanGoalkeeperBusy={loanSide !== null}
           />
           <TeamColumn
+            copyLineupButton={(
+              <CopyPreviousLineupButton
+                load={() => previousLineupService.get('football', matchId, awayTeamId)}
+                onCopy={(lineup) => copyLineup('away', lineup)}
+              />
+            )}
             teamLabel={awayTeamName}
             players={awayPlayers}
             state={awayState}

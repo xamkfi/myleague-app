@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, ReactElement } from 'react';
+import type { ChangeEvent, ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { floorballMatchService } from '../../../../../api/floorball/floorballMatchService';
 import { floorballTeamService } from '../../../../../api/floorball/floorballTeamService';
@@ -12,6 +12,8 @@ import {
   type FloorballActiveLineupPlayer,
   type FloorballMatchDto,
 } from '../../../../../types/floorball/floorballTypes';
+import CopyPreviousLineupButton from '../../../../../components/match/CopyPreviousLineupButton';
+import { previousLineupService, type PreviousLineup } from '../../../../../api/common/previousLineupService';
 import './EditActiveRosterDialog.scss';
 
 type PositionFilter = 'all' | 'field' | 'goalkeeper';
@@ -56,6 +58,7 @@ interface TeamLineupState {
 }
 
 interface TeamColumnProps {
+  copyLineupButton: ReactNode;
   teamLabel: string;
   players: FloorballPlayerDto[];
   state: TeamLineupState;
@@ -149,6 +152,7 @@ const RoleChipsRow = ({
 );
 
 const TeamColumn = ({
+  copyLineupButton,
   teamLabel,
   players,
   state,
@@ -206,6 +210,7 @@ const TeamColumn = ({
           {t('floorball.matches.lineup.playerCount', '{{count}} players', { count: totalSelected })}
         </span>
       </div>
+      {copyLineupButton}
 
       <label className="eard-field">
         <span className="eard-field__label eard-field__label--required">
@@ -554,6 +559,30 @@ const EditActiveRosterDialog = ({
     [updateTeamState]
   );
 
+  /** Fills one side from the team's previous lineup, keeping players who already have events. */
+  const copyLineup = (side: 'home' | 'away', lineup: PreviousLineup): number => {
+    const roster = new Set((side === 'home' ? homePlayers : awayPlayers).map((player) => player.id));
+    const copied = lineup.players.filter((entry) => roster.has(entry.playerId));
+    updateTeamState(side, (prev) => {
+      const goalieId = lineup.goaliePlayerId && roster.has(lineup.goaliePlayerId)
+        ? lineup.goaliePlayerId
+        : prev.goalieId;
+      const players = new Map<string, FieldRole>(
+        [...prev.players].filter(([playerId]) => lockedPlayerIds.has(playerId)),
+      );
+      for (const entry of copied) {
+        players.set(
+          entry.playerId,
+          entry.position === FloorballPosition.Defender ? FloorballPosition.Defender : FloorballPosition.Forward,
+        );
+      }
+      players.delete(goalieId);
+      return { players, goalieId, moveGoalieEvents: false };
+    });
+    const previousGoalieMissing = lineup.goaliePlayerId && !roster.has(lineup.goaliePlayerId) ? 1 : 0;
+    return lineup.players.length - copied.length + previousGoalieMissing;
+  };
+
   const addLoanGoalkeeper = useCallback(
     async (side: 'home' | 'away'): Promise<void> => {
       const teamId = side === 'home' ? homeTeamId : awayTeamId;
@@ -747,6 +776,12 @@ const EditActiveRosterDialog = ({
 
         <div className="eard-body">
           <TeamColumn
+            copyLineupButton={(
+              <CopyPreviousLineupButton
+                load={() => previousLineupService.get('floorball', matchId, homeTeamId)}
+                onCopy={(lineup) => copyLineup('home', lineup)}
+              />
+            )}
             teamLabel={homeTeamName}
             players={homePlayers}
             state={homeState}
@@ -761,6 +796,12 @@ const EditActiveRosterDialog = ({
             loanGoalkeeperBusy={loanSide !== null}
           />
           <TeamColumn
+            copyLineupButton={(
+              <CopyPreviousLineupButton
+                load={() => previousLineupService.get('floorball', matchId, awayTeamId)}
+                onCopy={(lineup) => copyLineup('away', lineup)}
+              />
+            )}
             teamLabel={awayTeamName}
             players={awayPlayers}
             state={awayState}

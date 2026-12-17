@@ -16,4 +16,6 @@ public record HockeyMatchListDto(
     string? HomeTeamName,
     string? AwayTeamName,
     int HomeScore,
-    int AwayScore);
+    int AwayScore,
+    string? HomeTeamLogo = null,
+    string? AwayTeamLogo = null);

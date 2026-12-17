@@ -146,13 +146,16 @@ Rich formatted content of a news article stored as HTML markup, allowing for pro
 ## News Summary
 An optional brief description or excerpt of a news article used for preview purposes in lists, feeds, or search results.
 
+## Previous lineup
+The lineup of a team's latest earlier match, not cancelled, that has one. All three sports can copy it into another match, for example the second match of the same evening. It only fills the selection; saving goes through the normal lineup rules, and players are matched by player id so it works across competitions.
+
 ## Hockey
 
 ### HockeyCompetition
 Abstract TPH root for hockey seasons and tournaments. Owns registered teams, matches, divisions and playoffs. `TeamCategory` (Adult, Youth, Women) is the audience filter used by public lists, same as floorball and football competitions. In all three sports it can be changed in any status, including completed, because it only decides where a competition is shown. Admins move a season with `PUT /api/{Sport}Season/{id}/team-category`. `CompetitionType` is stored as the string discriminator `Season` or `Tournament`.
 
 ### HockeyMatch
-A hockey game between two sides (`HockeyMatchTeam` home/away). Playoff bracket progress is stored on the match (`PlayoffRound`, `PlayoffMatchOrder`, `NextMatchId`, `NextMatchSlot`), matching floorball. Series wins are derived from finished match scores, not a stored win counter.
+A hockey game between two sides (`HockeyMatchTeam` home/away). A dressed player (`HockeyMatchActivePlayer`) may have no jersey number, and any dressed player can keep goal: the goalkeeper chosen for the match is marked `IsGoalie` for that match only, whatever their registered position. Playoff bracket progress is stored on the match (`PlayoffRound`, `PlayoffMatchOrder`, `NextMatchId`, `NextMatchSlot`), matching floorball. Series wins are derived from finished match scores, not a stored win counter.
 
 Each `HockeyPeriodScore` row holds that period's goals, recounted from the `HockeyGoal` events whenever a goal is added, edited, or removed.
 

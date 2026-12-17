@@ -62,7 +62,7 @@ function HockeyMatchEvents({ match, teams, homeName, awayName, playerNames }: Ho
       const careerPlayerId: string | undefined = resolveHockeyCareerPlayerId(match, teams, matchActivePlayerId);
       return {
         name: playerNames.get(active.teamPlayerId) ?? '',
-        jerseyNumber: Number.isFinite(active.jerseyNumber) ? active.jerseyNumber : undefined,
+        jerseyNumber: active.jerseyNumber ?? undefined,
         href: careerPlayerId ? getPlayerPath('hockey', careerPlayerId) : undefined,
       };
     }

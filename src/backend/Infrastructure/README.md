@@ -55,6 +55,7 @@ Which tables belong to which context: see the [database rules](../../../.claude/
 
 - Repositories derive from `RepositoryBase<TEntity, TContext>` (`GetByIdAsync`, `GetAllAsync`, `FindAsync`, `AddAsync`, `UpdateAsync`, `DeleteAsync`, `ExistsAsync`) and implement the Domain interface. `AddAsync`, `UpdateAsync`, and `DeleteAsync` only change tracking; nothing is written until the unit of work saves.
 - Every unit of work saves through `UniqueConstraint.SaveChangesAsync`. A PostgreSQL unique violation (23505) becomes an `InvalidOperationException`, which handlers already catch.
+- The three sport units of work also offer `ExecuteInTransactionAsync` for work that mixes bulk statements (`ExecuteDeleteAsync`) with tracked changes, such as a forced tournament delete. It runs inside the retry execution strategy and starts each attempt with a cleared change tracker, so load the entities inside the delegate.
 - Register each new repository in `DependencyInjections/DependencyInjection.cs`.
 
 ### Audit fields

@@ -14,7 +14,8 @@ public class HockeyMatchActivePlayerConfiguration : BaseEntityConfiguration<Hock
 
         builder.Property(p => p.MatchPlayerSelectionId).IsRequired();
         builder.Property(p => p.TeamPlayerId).IsRequired();
-        builder.Property(p => p.JerseyNumber).IsRequired();
+        // Optional: a player without an assigned number can still be dressed.
+        builder.Property(p => p.JerseyNumber);
         builder.Property(p => p.Position).IsRequired().HasConversion<string>();
         builder.Property(p => p.CaptainRole).IsRequired().HasConversion<string>();
         builder.Property(p => p.IsStartingPlayer).IsRequired();

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, ReactElement } from 'react';
+import type { ChangeEvent, ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { hockeyMatchService } from '../../../../../api/hockey/hockeyMatchService';
 import { hockeyTeamService } from '../../../../../api/hockey/hockeyTeamService';
@@ -13,6 +13,8 @@ import type {
   HockeyTeamPlayerDto,
 } from '../../../../../types/hockey/hockeyTypes';
 import { hockeyAwayTeam, hockeyHomeTeam } from '../../../../../types/hockey/hockeyTypes';
+import CopyPreviousLineupButton from '../../../../../components/match/CopyPreviousLineupButton';
+import { previousLineupService, type PreviousLineup } from '../../../../../api/common/previousLineupService';
 import './EditActiveRosterDialog.scss';
 
 type PositionFilter = 'all' | 'field' | 'goalkeeper';
@@ -24,6 +26,8 @@ const FIELD_ROLES: FieldRole[] = ['Defenseman', 'Forward'];
 
 interface HockeyLineupPlayer {
   id: string;
+  /** Career player id, which stays the same across competitions. */
+  playerId: string;
   jerseyNumber: number | undefined;
   firstName: string;
   lastName: string;
@@ -49,6 +53,7 @@ interface EditActiveRosterDialogProps {
 }
 
 interface TeamColumnProps {
+  copyLineupButton: ReactNode;
   teamLabel: string;
   players: HockeyLineupPlayer[];
   state: TeamLineupState;
@@ -89,6 +94,7 @@ const toLineupPlayers = (
       const fullName = formatPersonName(firstName, lastName);
       return {
         id: row.id,
+        playerId: row.playerId,
         jerseyNumber: row.jerseyNumber ?? undefined,
         firstName,
         lastName,
@@ -174,6 +180,7 @@ const RoleChipsRow = ({
 );
 
 const TeamColumn = ({
+  copyLineupButton,
   teamLabel,
   players,
   state,
@@ -238,6 +245,7 @@ const TeamColumn = ({
           {t('hockey.matches.lineup.playerCount', '{{count}} players', { count: totalSelected })}
         </span>
       </div>
+      {copyLineupButton}
 
       <label className="eard-field">
         <span className="eard-field__label eard-field__label--required">
@@ -494,7 +502,12 @@ const confirmTeamRoster = async (
   if (state.goalieId && !teamPlayerIds.includes(state.goalieId)) {
     teamPlayerIds.push(state.goalieId);
   }
-  const confirmed = await hockeyMatchService.confirmRoster(matchId, matchTeamId, teamPlayerIds);
+  const confirmed = await hockeyMatchService.confirmRoster(
+    matchId,
+    matchTeamId,
+    teamPlayerIds,
+    state.goalieId || undefined,
+  );
   const matchTeam = confirmed.matchTeams.find((item) => item.id === matchTeamId);
   const goalieActive = matchTeam?.activePlayers.find((player) => player.teamPlayerId === state.goalieId);
   // Skip an unchanged goalie: on a finished match every save recalculates statistics.
@@ -623,6 +636,27 @@ function EditActiveRosterDialog({
     },
     [updateTeamState],
   );
+
+  /** Fills one side from the team's previous lineup, keeping players who already have events. */
+  const copyLineup = (side: 'home' | 'away', lineup: PreviousLineup): number => {
+    const byPlayerId = new Map((side === 'home' ? homePlayers : awayPlayers).map((player) => [player.playerId, player]));
+    const goalie = lineup.goaliePlayerId ? byPlayerId.get(lineup.goaliePlayerId) : undefined;
+    updateTeamState(side, (prev) => {
+      const goalieId = goalie?.id ?? prev.goalieId;
+      const players = new Map<string, LineupRole>(
+        [...prev.players].filter(([rosterId]) => lockedPlayerIds.has(rosterId)),
+      );
+      for (const entry of lineup.players) {
+        const player = byPlayerId.get(entry.playerId);
+        if (player) {
+          players.set(player.id, player.position === 'Goalie' ? 'BackupGoalie' : fieldRoleFromPosition(entry.position));
+        }
+      }
+      players.delete(goalieId);
+      return { players, goalieId };
+    });
+    return lineup.players.filter((entry) => !byPlayerId.has(entry.playerId)).length;
+  };
 
   const addLoanGoalkeeper = useCallback(
     async (side: 'home' | 'away'): Promise<void> => {
@@ -781,6 +815,12 @@ function EditActiveRosterDialog({
 
         <div className="eard-body">
           <TeamColumn
+            copyLineupButton={homeTeam && (
+              <CopyPreviousLineupButton
+                load={() => previousLineupService.get('hockey', match.id, homeTeam.id)}
+                onCopy={(lineup) => copyLineup('home', lineup)}
+              />
+            )}
             teamLabel={homeTeam?.name ?? t('hockey.matches.home', 'Home')}
             players={homePlayers}
             state={homeState}
@@ -793,6 +833,12 @@ function EditActiveRosterDialog({
             loanGoalkeeperBusy={loanSide !== null || !homeTeam}
           />
           <TeamColumn
+            copyLineupButton={awayTeam && (
+              <CopyPreviousLineupButton
+                load={() => previousLineupService.get('hockey', match.id, awayTeam.id)}
+                onCopy={(lineup) => copyLineup('away', lineup)}
+              />
+            )}
             teamLabel={awayTeam?.name ?? t('hockey.matches.away', 'Away')}
             players={awayPlayers}
             state={awayState}

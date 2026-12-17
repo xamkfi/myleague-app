@@ -14,6 +14,13 @@ public interface IHockeyTeamRepository
     Task<HockeyTeam?> GetByIdAsync(Guid id);
 
     /// <summary>
+    /// Gets the teams with the given ids, without rosters. Read-only.
+    /// </summary>
+    Task<IReadOnlyList<HockeyTeam>> GetByIdsAsync(
+        IReadOnlyCollection<Guid> ids,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Loads teams with rosters only (no lines or staff) in one query. Does not track entities.
     /// </summary>
     Task<IReadOnlyDictionary<Guid, HockeyTeam>> GetByIdsWithRosterAsync(

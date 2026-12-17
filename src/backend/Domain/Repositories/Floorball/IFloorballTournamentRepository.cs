@@ -147,4 +147,8 @@ public interface IFloorballTournamentRepository
     /// <param name="tournament">The tournament to delete</param>
     /// <param name="ct">Cancellation token</param>
     Task DeleteAsync(FloorballTournament tournament, CancellationToken ct = default);
+    /// <summary>
+    /// Deletes the roster rows that exist only for this competition
+    /// </summary>
+    Task DeleteCompetitionRostersAsync(Guid competitionId, CancellationToken ct = default);
 }

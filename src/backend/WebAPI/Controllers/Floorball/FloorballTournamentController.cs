@@ -217,6 +217,7 @@ namespace WebAPI.Controllers.Floorball
         /// Deletes a floorball tournament
         /// </summary>
         /// <param name="competitionId">Tournament ID</param>
+        /// <param name="force">Also delete the matches, including played ones, with their statistics</param>
         /// <returns>Success message</returns>
         [HttpDelete("{competitionId:guid}")]
         [Authorize(Roles = AuthRoles.AdminOnly)]
@@ -224,11 +225,11 @@ namespace WebAPI.Controllers.Floorball
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status500InternalServerError)]
-        public async Task<ActionResult<ApiResponse>> DeleteTournament(Guid competitionId)
+        public async Task<ActionResult<ApiResponse>> DeleteTournament(Guid competitionId, [FromQuery] bool force = false)
         {
             _logger.LogInformation("Deleting floorball tournament with ID: {competitionId}", competitionId);
 
-            DeleteFloorballTournamentCommand command = new DeleteFloorballTournamentCommand(competitionId);
+            DeleteFloorballTournamentCommand command = new DeleteFloorballTournamentCommand(competitionId, force);
             Result result = await _mediator.Send(command);
 
             return HandleVoidResult(result, "Floorball tournament deleted successfully", "Failed to delete floorball tournament");

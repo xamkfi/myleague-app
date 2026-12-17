@@ -1,3 +1,4 @@
+import { formatJerseyName } from '../../../../../utils/hockeyLookups';
 import { useMemo } from 'react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -40,8 +41,8 @@ const sortByJerseyThenName = (a: ChipPlayer, b: ChipPlayer): number => {
 function toChips(players: HockeyMatchActivePlayerDto[], names: Map<string, string>): ChipPlayer[] {
   return players.map((player) => ({
     id: player.id,
-    jersey: player.jerseyNumber,
-    fullName: names.get(player.teamPlayerId) ?? `#${player.jerseyNumber}`,
+    jersey: player.jerseyNumber ?? undefined,
+    fullName: names.get(player.teamPlayerId) ?? formatJerseyName(player.jerseyNumber, ''),
     isGoalie: player.isGoalie || player.position === 'Goalie',
   })).sort(sortByJerseyThenName);
 }

@@ -13,4 +13,5 @@ public record ConfirmHockeyMatchRosterCommand(
     Guid MatchTeamId,
     IReadOnlyList<Guid> TeamPlayerIds,
     Guid? ConfirmedByUserId = null,
-    HockeyPlayerSelectionSource Source = HockeyPlayerSelectionSource.Manual) : IRequest<Result<HockeyMatchDto>>;
+    HockeyPlayerSelectionSource Source = HockeyPlayerSelectionSource.Manual,
+    Guid? GoalieTeamPlayerId = null) : IRequest<Result<HockeyMatchDto>>;

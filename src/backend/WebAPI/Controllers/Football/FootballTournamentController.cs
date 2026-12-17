@@ -217,17 +217,18 @@ public class FootballTournamentController : BaseApiController
     /// <summary>
     /// Delete tournament
     /// </summary>
+    /// <param name="force">Also delete the matches, including played ones, with their statistics</param>
     [HttpDelete("{competitionId:guid}")]
     [Authorize(Roles = AuthRoles.AdminOnly)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status500InternalServerError)]
-    public async Task<ActionResult<ApiResponse>> DeleteTournament(Guid competitionId)
+    public async Task<ActionResult<ApiResponse>> DeleteTournament(Guid competitionId, [FromQuery] bool force = false)
     {
         _logger.LogInformation("Deleting football tournament with ID: {competitionId}", competitionId);
 
-        DeleteFootballTournamentCommand command = new DeleteFootballTournamentCommand(competitionId);
+        DeleteFootballTournamentCommand command = new DeleteFootballTournamentCommand(competitionId, force);
         Result result = await _mediator.Send(command);
 
         return HandleVoidResult(result, "Football tournament deleted successfully", "Failed to delete football tournament");

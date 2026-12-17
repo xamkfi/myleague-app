@@ -82,6 +82,8 @@ export interface HockeyMatchListDto {
   awayTeamName: string | null;
   homeScore: number;
   awayScore: number;
+  homeTeamLogo?: string | null;
+  awayTeamLogo?: string | null;
 }
 
 export interface GetPagedHockeyPlayersRequest {
@@ -663,7 +665,7 @@ export interface CreateHockeyTournamentRequest {
 export interface HockeyMatchActivePlayerDto {
   id: string;
   teamPlayerId: string;
-  jerseyNumber: number;
+  jerseyNumber: number | null;
   position: string;
   isActive: boolean;
   isStartingPlayer: boolean;

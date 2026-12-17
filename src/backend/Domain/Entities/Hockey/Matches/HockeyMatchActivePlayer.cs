@@ -15,7 +15,7 @@ public class HockeyMatchActivePlayer : BaseEntity
     public Guid TeamPlayerId { get; private set; }
     public HockeyTeamPlayer? TeamPlayer { get; private set; }
 
-    public int JerseyNumber { get; private set; }
+    public int? JerseyNumber { get; private set; }
     public HockeyPosition Position { get; private set; }
     public HockeyCaptainRole CaptainRole { get; private set; }
     public bool IsStartingPlayer { get; private set; }
@@ -28,7 +28,7 @@ public class HockeyMatchActivePlayer : BaseEntity
     internal HockeyMatchActivePlayer(
         Guid matchPlayerSelectionId,
         Guid teamPlayerId,
-        int jerseyNumber,
+        int? jerseyNumber,
         HockeyPosition position,
         HockeyCaptainRole captainRole,
         bool isStartingPlayer,
@@ -57,8 +57,13 @@ public class HockeyMatchActivePlayer : BaseEntity
 
     internal void Reactivate() => IsActive = true;
 
+    /// <summary>
+    /// Marks whether this player keeps goal in this match, whatever their registered position is.
+    /// </summary>
+    internal void SetGoalie(bool isGoalie) => IsGoalie = isGoalie;
+
     internal void UpdateSnapshot(
-        int jerseyNumber,
+        int? jerseyNumber,
         HockeyPosition position,
         HockeyCaptainRole captainRole,
         bool isStartingPlayer,
