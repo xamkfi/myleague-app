@@ -560,7 +560,7 @@ const EditActiveRosterDialog = ({
   );
 
   /** Fills one side from the team's previous lineup, keeping players who already have events. */
-  const copyLineup = (side: 'home' | 'away', lineup: PreviousLineup): number => {
+  const copyLineup = (side: 'home' | 'away', lineup: PreviousLineup): string[] => {
     const roster = new Set((side === 'home' ? homePlayers : awayPlayers).map((player) => player.id));
     const copied = lineup.players.filter((entry) => roster.has(entry.playerId));
     updateTeamState(side, (prev) => {
@@ -579,8 +579,9 @@ const EditActiveRosterDialog = ({
       players.delete(goalieId);
       return { players, goalieId, moveGoalieEvents: false };
     });
-    const previousGoalieMissing = lineup.goaliePlayerId && !roster.has(lineup.goaliePlayerId) ? 1 : 0;
-    return lineup.players.length - copied.length + previousGoalieMissing;
+    const missing = lineup.players.filter((entry) => !roster.has(entry.playerId)).map((entry) => entry.playerId);
+    if (lineup.goaliePlayerId && !roster.has(lineup.goaliePlayerId)) missing.push(lineup.goaliePlayerId);
+    return missing;
   };
 
   const addLoanGoalkeeper = useCallback(

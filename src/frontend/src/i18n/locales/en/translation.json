@@ -1,10 +1,36 @@
 {
+  "apiErrors": {
+    "goalieRequired": "The match roster needs at least one goalie.",
+    "tooManyGoalies": "The roster can have at most {{max}} goalies.",
+    "tooFewPlayers": "The roster needs at least {{min}} players.",
+    "tooManyPlayers": "The roster can have at most {{max}} players.",
+    "duplicateJersey": "Jersey number {{number}} is used by more than one player.",
+    "emptyRoster": "An empty roster cannot be saved.",
+    "playerNotActive": "The player is not active on the team roster.",
+    "playerAlreadyInRoster": "The player is already in the match roster.",
+    "goalieNotDressed": "The goalie must be in the match roster.",
+    "loanNotAllowed": "The competition rules do not allow loan players.",
+    "playoffDraw": "A playoff match cannot end in a draw.",
+    "overtimeOneGoal": "A match decided in overtime or a shootout ends with a one-goal difference.",
+    "teamsMissing": "Set both teams before entering the result.",
+    "resultHasEvents": "The match already has events. Record the rest as events, or delete the events first.",
+    "resultWithoutEvents": "The result was entered without events. Reopen the match to record goals.",
+    "revertScore": "Only a match at 0–0 can be reverted to not started.",
+    "revertEvents": "A match with events cannot be reverted to not started. Delete the events first.",
+    "decidingGoalScore": "Without the deciding goal the score must be level. Correct the goals first.",
+    "laterPeriodEvents": "Delete the events of later periods before changing how the match was decided.",
+    "notStarted": "The match has not been started.",
+    "officialAssigned": "The official is already assigned to this match.",
+    "tournamentHasMatches": "The tournament has matches. Delete them first.",
+    "teamNotInMatch": "The team does not play in this match."
+  },
   "copyLineup": {
     "button": "Copy previous lineup",
     "none": "This team has no earlier lineup.",
     "copied": "Copied from the match on {{date}}. Check it and save.",
-    "missing_one": "{{count}} player is not on this competition's roster and was not copied.",
-    "missing_other": "{{count}} players are not on this competition's roster and were not copied.",
+    "missing_one": "Not copied because they are not on this competition's roster: {{names}}.",
+    "missing_other": "Not copied because they are not on this competition's roster ({{count}}): {{names}}.",
+    "unknownPlayer": "unknown player",
     "failed": "Failed to load the previous lineup."
   },
   "matchTimer": {

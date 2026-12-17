@@ -6,6 +6,7 @@ import type { SportKind } from '../../utils/sportRoutes';
 
 export interface PreviousLineupPlayer {
   playerId: string;
+  name: string;
   position: string;
   isOnField: boolean;
 }
@@ -15,6 +16,7 @@ export interface PreviousLineup {
   sourceMatchId: string | null;
   sourceMatchDate: string | null;
   goaliePlayerId: string | null;
+  goalieName: string | null;
   players: PreviousLineupPlayer[];
 }
 

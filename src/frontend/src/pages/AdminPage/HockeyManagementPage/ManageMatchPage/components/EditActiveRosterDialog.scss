@@ -576,6 +576,14 @@
       background: #b8620b;
     }
   }
+
+  &--add-backupgoalie {
+    background: #6d28d9;
+
+    &:hover:not(:disabled) {
+      background: #5b21b6;
+    }
+  }
 }
 
 @media (max-width: map.get($breakpoints, 'tablet')) {

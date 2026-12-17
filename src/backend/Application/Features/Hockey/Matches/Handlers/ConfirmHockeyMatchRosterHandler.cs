@@ -2,11 +2,8 @@ using Application.Common;
 using Application.Features.Hockey.Matches.Commands;
 using Application.Features.Hockey.Matches.DTOs;
 using Application.Features.Hockey.Matches.Mappings;
-using Domain.Entities.Hockey.Competitions;
 using Domain.Entities.Hockey.Matches;
-using Domain.Entities.Hockey.Teams;
 using Domain.Repositories.Hockey;
-using Domain.Services.Hockey;
 using Domain.ValueObjects.Hockey.Rules;
 using MediatR;
 using Microsoft.Extensions.Logging;
@@ -55,59 +52,27 @@ public class ConfirmHockeyMatchRosterHandler
                 return Result<HockeyMatchDto>.NotFound("HockeyMatch", request.MatchId);
             }
 
-            HockeyMatchTeam? matchTeam = match.MatchTeams.FirstOrDefault(t => t.Id == request.MatchTeamId);
-            if (matchTeam is null)
+            Result<HockeyRosterRules> rules = await HockeyMatchRosterSupport.GetRosterRulesAsync(match, _competitionRepository);
+            if (!rules.IsSuccess)
             {
-                return Result<HockeyMatchDto>.Failure("Match team is not part of this match.");
+                return Result<HockeyMatchDto>.NotFound("HockeyCompetition", match.CompetitionId!.Value);
             }
 
-            HockeyTeam? team = await _teamRepository.GetByIdAsync(matchTeam.TeamId);
-            if (team is null)
-            {
-                return Result<HockeyMatchDto>.NotFound("HockeyTeam", matchTeam.TeamId);
-            }
-
-            HockeyRosterRules rosterRules = HockeyRosterRules.Default();
-            if (match.CompetitionId is Guid competitionId)
-            {
-                HockeyCompetition? competition = await _competitionRepository.GetByIdAsync(competitionId);
-                if (competition is null)
-                {
-                    return Result<HockeyMatchDto>.NotFound("HockeyCompetition", competitionId);
-                }
-
-                rosterRules = competition.GetEffectiveRules().RosterRules;
-            }
-
-            List<HockeyTeamPlayer> teamPlayers = new();
-            foreach (Guid teamPlayerId in request.TeamPlayerIds.Distinct())
-            {
-                HockeyTeamPlayer? teamPlayer = team.Roster.FirstOrDefault(p => p.Id == teamPlayerId);
-                if (teamPlayer is null)
-                {
-                    return Result<HockeyMatchDto>.NotFound("HockeyTeamPlayer", teamPlayerId);
-                }
-
-                teamPlayers.Add(teamPlayer);
-            }
-
-            // Update the lineup in place so events recorded for kept players stay valid.
-            HockeyMatchPlayerSelection selection = match.SyncPlayerSelection(
-                matchTeam.Id,
-                teamPlayers,
+            Result<HockeyMatchDto>? failure = await HockeyMatchRosterSupport.ApplySideAsync(
+                match,
+                request.MatchTeamId,
+                request.TeamPlayerIds,
+                request.GoalieTeamPlayerId,
                 request.Source,
                 request.ConfirmedByUserId,
-                request.GoalieTeamPlayerId);
-
-            HockeyDomainValidationResult validation = HockeyRosterValidationService.ValidateMatchSelection(selection, rosterRules);
-            if (!validation.IsValid)
+                rules.Data!,
+                _teamRepository,
+                setActiveGoalie: false);
+            if (failure is not null)
             {
-                return Result<HockeyMatchDto>.Failure(
-                    string.Join(" ", validation.Errors),
-                    validation.Errors);
+                return failure;
             }
 
-            selection.Confirm(request.ConfirmedByUserId);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation(

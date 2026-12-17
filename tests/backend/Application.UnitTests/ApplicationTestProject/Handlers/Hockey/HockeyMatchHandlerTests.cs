@@ -326,6 +326,83 @@ public class HockeyMatchHandlerTests
             Times.Once);
     }
 
+    private ConfirmHockeyMatchRostersHandler CreateConfirmRostersHandler() =>
+        new(
+            _matchRepo.Object,
+            _teamRepo.Object,
+            _competitionRepo.Object,
+            _unitOfWork.Object,
+            _mediator.Object,
+            Mock.Of<ILogger<ConfirmHockeyMatchRostersHandler>>());
+
+    [Fact]
+    public async Task ConfirmRosters_BothSidesValid_SavesOnceWithFieldPlayerAsActiveGoalie()
+    {
+        HockeySeason season = CreateTestSeason(
+            CreateTestCompetitionRules(minDressedPlayers: 1, requiresGoalie: true));
+        HockeyMatch match = CreateCompetitionMatch(season);
+        Club club = new("Tappara HC");
+        HockeyTeam home = new("Tappara", club, TeamCategory.Adult);
+        HockeyTeam away = new("Ilves", club, TeamCategory.Adult);
+        HockeyTeamPlayer homeSkater = home.AddPlayer(
+            new HockeyPlayer(Guid.NewGuid(), HockeyPosition.Center), HockeyPosition.Center, jerseyNumber: 12);
+        HockeyTeamPlayer awayGoalie = away.AddPlayer(
+            new HockeyPlayer(Guid.NewGuid(), HockeyPosition.Goalie), HockeyPosition.Goalie, jerseyNumber: 30);
+        match.AssignMatchTeam(home.Id, HockeyTeamSlot.Home, season.AddTeam(home.Id));
+        match.AssignMatchTeam(away.Id, HockeyTeamSlot.Away, season.AddTeam(away.Id));
+        _matchRepo.Setup(r => r.GetByIdAsync(match.Id)).ReturnsAsync(match);
+        _teamRepo.Setup(r => r.GetByIdAsync(home.Id)).ReturnsAsync(home);
+        _teamRepo.Setup(r => r.GetByIdAsync(away.Id)).ReturnsAsync(away);
+        _competitionRepo.Setup(r => r.GetByIdAsync(season.Id)).ReturnsAsync(season);
+
+        Result<HockeyMatchDto> result = await CreateConfirmRostersHandler().Handle(
+            new ConfirmHockeyMatchRostersCommand(match.Id, new[]
+            {
+                new HockeyMatchRosterSide(match.HomeMatchTeam!.Id, new[] { homeSkater.Id }, homeSkater.Id),
+                new HockeyMatchRosterSide(match.AwayMatchTeam!.Id, new[] { awayGoalie.Id }, awayGoalie.Id),
+            }),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue(result.Error);
+        HockeyMatchActivePlayer homeActive = match.HomeMatchTeam!.PlayerSelection!.ActivePlayers.Single();
+        match.HomeMatchTeam.ActiveGoalieMatchPlayerId.Should().Be(homeActive.Id);
+        homeActive.IsGoalie.Should().BeTrue();
+        _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ConfirmRosters_OneSideRejected_SavesNothing()
+    {
+        HockeySeason season = CreateTestSeason(
+            CreateTestCompetitionRules(minDressedPlayers: 1, requiresGoalie: true));
+        HockeyMatch match = CreateCompetitionMatch(season);
+        Club club = new("Tappara HC");
+        HockeyTeam home = new("Tappara", club, TeamCategory.Adult);
+        HockeyTeam away = new("Ilves", club, TeamCategory.Adult);
+        HockeyTeamPlayer homeGoalie = home.AddPlayer(
+            new HockeyPlayer(Guid.NewGuid(), HockeyPosition.Goalie), HockeyPosition.Goalie, jerseyNumber: 1);
+        HockeyTeamPlayer awaySkater = away.AddPlayer(
+            new HockeyPlayer(Guid.NewGuid(), HockeyPosition.Center), HockeyPosition.Center, jerseyNumber: 12);
+        match.AssignMatchTeam(home.Id, HockeyTeamSlot.Home, season.AddTeam(home.Id));
+        match.AssignMatchTeam(away.Id, HockeyTeamSlot.Away, season.AddTeam(away.Id));
+        _matchRepo.Setup(r => r.GetByIdAsync(match.Id)).ReturnsAsync(match);
+        _teamRepo.Setup(r => r.GetByIdAsync(home.Id)).ReturnsAsync(home);
+        _teamRepo.Setup(r => r.GetByIdAsync(away.Id)).ReturnsAsync(away);
+        _competitionRepo.Setup(r => r.GetByIdAsync(season.Id)).ReturnsAsync(season);
+
+        // The away side has no goalie, which the competition requires.
+        Result<HockeyMatchDto> result = await CreateConfirmRostersHandler().Handle(
+            new ConfirmHockeyMatchRostersCommand(match.Id, new[]
+            {
+                new HockeyMatchRosterSide(match.HomeMatchTeam!.Id, new[] { homeGoalie.Id }, homeGoalie.Id),
+                new HockeyMatchRosterSide(match.AwayMatchTeam!.Id, new[] { awaySkater.Id }, null),
+            }),
+            CancellationToken.None);
+
+        result.IsSuccess.Should().BeFalse();
+        _unitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     [Fact]
     public async Task ConfirmRoster_GoaliePosition_SetsIsGoalie()
     {
