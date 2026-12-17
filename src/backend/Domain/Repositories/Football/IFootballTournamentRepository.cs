@@ -33,4 +33,8 @@ public interface IFootballTournamentRepository
     Task AddAsync(FootballTournament tournament, CancellationToken ct = default);
     Task UpdateAsync(FootballTournament tournament, CancellationToken ct = default);
     Task DeleteAsync(FootballTournament tournament, CancellationToken ct = default);
+    /// <summary>
+    /// Deletes the roster rows that exist only for this competition
+    /// </summary>
+    Task DeleteCompetitionRostersAsync(Guid competitionId, CancellationToken ct = default);
 }

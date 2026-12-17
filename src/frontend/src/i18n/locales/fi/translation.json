@@ -1,4 +1,12 @@
 {
+  "copyLineup": {
+    "button": "Kopioi edellinen kokoonpano",
+    "none": "Joukkueelta ei löytynyt aiempaa kokoonpanoa.",
+    "copied": "Kopioitu ottelusta {{date}}. Tarkista ja tallenna.",
+    "missing_one": "{{count}} pelaaja ei ole tämän sarjan joukkueessa, joten häntä ei kopioitu.",
+    "missing_other": "{{count}} pelaajaa ei ole tämän sarjan joukkueessa, joten heitä ei kopioitu.",
+    "failed": "Edellisen kokoonpanon haku epäonnistui."
+  },
   "matchTimer": {
     "play": "Käynnistä kello",
     "pause": "Pysäytä kello",
@@ -2512,7 +2520,8 @@
       "title": "Poista turnaus",
       "message": "Poistetaanko turnaus \"{{name}}\"?",
       "draftDetail": "Luonnos poistetaan kokonaan: lohkot, joukkueliitokset ja {{matchCount}} ottelua.",
-      "matchesBlock": "Turnauksessa on {{matchCount}} ottelua. Poista ne ensin, jos haluat poistaa turnauksen tässä vaiheessa.",
+      "forceDetail": "Myös {{matchCount}} ottelua, niiden tulokset ja niissä kertyneet tilastot poistetaan. Tätä ei voi perua.",
+      "typeName": "Vahvista kirjoittamalla turnauksen nimi \"{{name}}\"",
       "teamsWarning": "Turnauksessa on {{count}} joukkuetta.",
       "warning": "Tätä toimintoa ei voi perua.",
       "noGroups": "Ei lohkoja",
@@ -3837,6 +3846,7 @@
       "manage": {
         "bulkSavesTitle": "Kirjaa tämän joukkueen maalivahdin torjunnat kerralla",
         "bulkSavesNeedGoalie": "Joukkueella ei ole maalivahtia kokoonpanossa.",
+        "quickSave": "Torjunta",
         "goalieSaves": "Maalivahdin torjunnat",
         "deleteBulkSaves_one": "Poista {{count}} torjunta",
         "deleteBulkSaves_other": "Poista {{count}} torjuntaa",

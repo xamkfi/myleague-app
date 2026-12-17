@@ -40,4 +40,9 @@ public interface IHockeyCompetitionRepository
     /// otherwise block the competition-team cascade.
     /// </summary>
     Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Deletes the roster rows that exist only for this competition, except rows a match or statistic
+    /// of another competition still refers to.
+    /// </summary>
+    Task DeleteCompetitionRostersAsync(Guid competitionId, CancellationToken cancellationToken = default);
 }

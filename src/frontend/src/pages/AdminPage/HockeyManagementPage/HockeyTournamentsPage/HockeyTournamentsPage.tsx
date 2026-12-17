@@ -11,6 +11,7 @@ import { TournamentsFilters } from './components/TournamentsFilters';
 import { TournamentsContent } from './components/TournamentsContent';
 import { LoadingState } from '../HockeySeasonsPage/components/LoadingState';
 import { hockeyTournamentService } from '../../../../api/hockey/hockeyTournamentService';
+import { hockeyMatchService } from '../../../../api/hockey/hockeyMatchService';
 import type { HockeyTournamentDto } from '../../../../types/hockey/hockeyTypes';
 
 function HockeyTournamentsPage() {
@@ -23,6 +24,7 @@ function HockeyTournamentsPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
   const [pendingDelete, setPendingDelete] = useState<HockeyTournamentDto | null>(null);
+  const [pendingMatchCount, setPendingMatchCount] = useState<number>(0);
   const [deleting, setDeleting] = useState<boolean>(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -37,12 +39,25 @@ function HockeyTournamentsPage() {
     loadTournaments();
   }, [loadTournaments]);
 
-  const confirmDelete = async (): Promise<void> => {
+  const openDelete = async (tournament: HockeyTournamentDto): Promise<void> => {
+    setDeleteError(null);
+    setError(null);
+    try {
+      // The dialog asks for a stronger confirmation when there are matches, so count them first.
+      const matches = await hockeyMatchService.getByCompetition(tournament.id, true);
+      setPendingMatchCount(matches.length);
+      setPendingDelete(tournament);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('hockey.tournaments.errors.loadFailed', 'Failed to load tournaments'));
+    }
+  };
+
+  const confirmDelete = async (force: boolean): Promise<void> => {
     if (!pendingDelete) return;
     setDeleting(true);
     setDeleteError(null);
     try {
-      await hockeyTournamentService.delete(pendingDelete.id);
+      await hockeyTournamentService.delete(pendingDelete.id, force);
       setPendingDelete(null);
       setLoading(false);
       loadTournaments();
@@ -110,10 +125,7 @@ function HockeyTournamentsPage() {
           <TournamentsContent
             tournaments={filtered}
             onEdit={(tournament) => navigate(`/admin/hockey/tournaments/${tournament.id}/edit`)}
-            onDelete={(tournament) => {
-              setDeleteError(null);
-              setPendingDelete(tournament);
-            }}
+            onDelete={(tournament) => { void openDelete(tournament); }}
           />
         </div>
         {pendingDelete && (
@@ -121,14 +133,18 @@ function HockeyTournamentsPage() {
             tournament={{
               id: pendingDelete.id,
               name: pendingDelete.name,
-              status: pendingDelete.status,
+              // A started tournament keeps the status 'Draft', so report the stage instead.
+              status:
+                pendingDelete.status === 'Draft' && pendingDelete.currentStage !== 'Registration'
+                  ? pendingDelete.currentStage
+                  : pendingDelete.status,
               teamCount: pendingDelete.teams.length,
-              matchCount: 0,
+              matchCount: pendingMatchCount,
               groups: pendingDelete.groups ?? [],
             }}
             deleting={deleting}
             error={deleteError}
-            onConfirm={() => { void confirmDelete(); }}
+            onConfirm={(force) => { void confirmDelete(force); }}
             onCancel={() => {
               if (!deleting) setPendingDelete(null);
             }}

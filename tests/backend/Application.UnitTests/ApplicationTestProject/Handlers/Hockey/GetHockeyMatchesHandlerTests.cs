@@ -1,3 +1,6 @@
+using Domain.Repositories.Common;
+using Domain.Entities.Hockey.Teams;
+using Domain.Entities.Common;
 using Application.Common;
 using Application.Features.Hockey.Matches.DTOs;
 using Application.Features.Hockey.Matches.Handlers;
@@ -19,6 +22,7 @@ public class GetHockeyMatchesHandlerTests
 {
     private readonly Mock<IHockeyMatchRepository> _matchRepo = new();
     private readonly Mock<IHockeyTeamRepository> _teamRepo = new();
+    private readonly Mock<IClubRepository> _clubRepo = new();
     private readonly Mock<IPaginationService> _pagination = new();
 
     public GetHockeyMatchesHandlerTests()
@@ -62,7 +66,7 @@ public class GetHockeyMatchesHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Data!.Items.Should().ContainSingle(item => item.Id == match.Id && item.Venue == "Arena");
         _teamRepo.Verify(
-            repository => repository.GetNamesByIdsAsync(
+            repository => repository.GetByIdsAsync(
                 It.IsAny<IReadOnlyCollection<Guid>>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
@@ -71,8 +75,12 @@ public class GetHockeyMatchesHandlerTests
     [Fact]
     public async Task Handle_MapsTeamNamesFromLookup()
     {
-        Guid homeTeamId = Guid.NewGuid();
-        Guid awayTeamId = Guid.NewGuid();
+        Club homeClub = new("HIFK ry", logoUrl: new Uri("https://cdn.test/hifk.png"));
+        Club awayClub = new("Tappara ry");
+        HockeyTeam homeTeam = new("HIFK", homeClub, TeamCategory.Adult);
+        HockeyTeam awayTeam = new("Tappara", awayClub, TeamCategory.Adult, logoUrl: new Uri("https://cdn.test/tappara.png"));
+        Guid homeTeamId = homeTeam.Id;
+        Guid awayTeamId = awayTeam.Id;
         HockeyMatch match = new(
             new DateTime(2026, 9, 10, 18, 0, 0, DateTimeKind.Utc),
             HockeyMatchType.League,
@@ -99,14 +107,13 @@ public class GetHockeyMatchesHandlerTests
             .ReturnsAsync(PagedResult.Create(new List<HockeyMatch> { match }, 1, 1, 25));
 
         _teamRepo
-            .Setup(repository => repository.GetNamesByIdsAsync(
+            .Setup(repository => repository.GetByIdsAsync(
                 It.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(homeTeamId) && ids.Contains(awayTeamId)),
                 It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new Dictionary<Guid, string>
-            {
-                [homeTeamId] = "HIFK",
-                [awayTeamId] = "Tappara",
-            });
+            .ReturnsAsync(new List<HockeyTeam> { homeTeam, awayTeam });
+        _clubRepo
+            .Setup(repository => repository.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, Club> { [homeClub.Id] = homeClub, [awayClub.Id] = awayClub });
 
         GetHockeyMatchesHandler handler = CreateHandler();
 
@@ -118,6 +125,8 @@ public class GetHockeyMatchesHandlerTests
         HockeyMatchListDto item = result.Data!.Items.Should().ContainSingle().Subject;
         item.HomeTeamName.Should().Be("HIFK");
         item.AwayTeamName.Should().Be("Tappara");
+        item.HomeTeamLogo.Should().Be("https://cdn.test/hifk.png");
+        item.AwayTeamLogo.Should().Be("https://cdn.test/tappara.png");
         item.HomeTeamId.Should().Be(homeTeamId);
         item.AwayTeamId.Should().Be(awayTeamId);
     }
@@ -166,6 +175,7 @@ public class GetHockeyMatchesHandlerTests
         new(
             _matchRepo.Object,
             _teamRepo.Object,
+            _clubRepo.Object,
             _pagination.Object,
             Mock.Of<ILogger<GetHockeyMatchesHandler>>());
 }

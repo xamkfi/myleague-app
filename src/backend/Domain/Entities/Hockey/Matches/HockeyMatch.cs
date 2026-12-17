@@ -919,12 +919,15 @@ public class HockeyMatch : BaseEntity
     /// so recorded events keep their references: removed players are deactivated and returning players are
     /// reactivated. Allowed in any match status, so a lineup can be corrected after the match.
     /// A player who has recorded events in this match cannot be removed.
+    /// Any dressed player can keep goal: when <paramref name="goalieTeamPlayerId"/> is given, that player
+    /// and the registered goalies are the match's goalies.
     /// </summary>
     public HockeyMatchPlayerSelection SyncPlayerSelection(
         Guid matchTeamId,
         IReadOnlyCollection<HockeyTeamPlayer> teamPlayers,
         HockeyPlayerSelectionSource source,
-        Guid? userId = null)
+        Guid? userId = null,
+        Guid? goalieTeamPlayerId = null)
     {
         ArgumentNullException.ThrowIfNull(teamPlayers);
         HockeyMatchTeam matchTeam = _matchTeams.FirstOrDefault(t => t.Id == matchTeamId)
@@ -935,6 +938,11 @@ public class HockeyMatch : BaseEntity
         selection.AttachMatchTeam(matchTeam);
 
         HashSet<Guid> keptTeamPlayerIds = teamPlayers.Select(p => p.Id).ToHashSet();
+        if (goalieTeamPlayerId is Guid goalieId && !keptTeamPlayerIds.Contains(goalieId))
+        {
+            throw new InvalidOperationException("The goalkeeper must be one of the dressed players.");
+        }
+
         List<HockeyMatchActivePlayer> removed = selection.ActivePlayers
             .Where(p => p.IsActive && !keptTeamPlayerIds.Contains(p.TeamPlayerId))
             .ToList();
@@ -960,6 +968,18 @@ public class HockeyMatch : BaseEntity
         foreach (HockeyTeamPlayer teamPlayer in playersToAdd)
         {
             selection.AddActivePlayer(teamPlayer, isGoalie: teamPlayer.Position == HockeyPosition.Goalie);
+        }
+
+        if (goalieTeamPlayerId.HasValue)
+        {
+            foreach (HockeyMatchActivePlayer player in selection.ActivePlayers.Where(p => p.IsActive))
+            {
+                player.SetGoalie(
+                    player.TeamPlayerId == goalieTeamPlayerId
+                    || teamPlayers.Any(p => p.Id == player.TeamPlayerId && p.Position == HockeyPosition.Goalie));
+                if (!player.IsGoalie && !player.IsEmergencyGoalie && matchTeam.ActiveGoalieMatchPlayerId == player.Id)
+                    matchTeam.ClearActiveGoalie();
+            }
         }
 
         return selection;

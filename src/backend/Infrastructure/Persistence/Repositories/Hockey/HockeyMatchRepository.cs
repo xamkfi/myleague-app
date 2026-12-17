@@ -30,6 +30,28 @@ public class HockeyMatchRepository : IHockeyMatchRepository
         await _dbContext.HockeyMatches.AddAsync(match);
     }
 
+    public async Task<HockeyMatch?> GetPreviousWithLineupAsync(
+        Guid teamId,
+        Guid matchId,
+        DateTime before,
+        CancellationToken cancellationToken = default)
+    {
+        return await _dbContext.HockeyMatches
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(m => m.MatchTeams)
+                .ThenInclude(t => t.PlayerSelection!)
+                    .ThenInclude(s => s.ActivePlayers)
+            .Where(m => m.Id != matchId
+                && m.ScheduledStartTime <= before
+                && m.Status != HockeyMatchStatus.Cancelled
+                && m.MatchTeams.Any(t => t.TeamId == teamId
+                    && t.PlayerSelection != null
+                    && t.PlayerSelection.ActivePlayers.Any(p => p.IsActive)))
+            .OrderByDescending(m => m.ScheduledStartTime)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<HockeyMatch?> GetByIdAsync(Guid id)
     {
         return await BuildDetailQuery().FirstOrDefaultAsync(m => m.Id == id);
@@ -79,6 +101,12 @@ public class HockeyMatchRepository : IHockeyMatchRepository
 
     private Task<int> DeleteAllByIdsAsync(List<Guid> matchIds, CancellationToken cancellationToken)
     {
+        // A caller that already has a transaction open (tournament delete) keeps ownership of it.
+        if (_dbContext.Database.CurrentTransaction != null)
+        {
+            return DeleteMatchRowsAsync(matchIds, cancellationToken);
+        }
+
         // The bulk deletes run as separate statements. The transaction keeps a match whole if one of them
         // fails, and retry on failure requires it to run inside the execution strategy.
         IExecutionStrategy strategy = _dbContext.Database.CreateExecutionStrategy();

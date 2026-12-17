@@ -69,6 +69,24 @@ namespace MyLeague.Infrastructure.Persistence.Repositories.Floorball
                 .ToListAsync();
         }
 
+        public async Task<FloorballMatch?> GetPreviousWithLineupAsync(
+            Guid teamId,
+            Guid matchId,
+            DateTime before,
+            CancellationToken cancellationToken = default)
+        {
+            return await _entities
+                .AsNoTracking()
+                .AsSplitQuery()
+                .Include(m => m.ActivePlayers)
+                .Where(m => m.Id != matchId
+                    && m.ScheduledDateTime <= before
+                    && m.Status != FloorballMatchStatus.Cancelled
+                    && m.ActivePlayers.Any(p => p.TeamId == teamId))
+                .OrderByDescending(m => m.ScheduledDateTime)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
         /// <summary>
         /// Gets paginated floorball matches with filtering support
         /// </summary>
@@ -742,5 +760,25 @@ namespace MyLeague.Infrastructure.Persistence.Repositories.Floorball
                 .OrderByDescending(m => m.ScheduledDateTime)
                 .ToListAsync(cancellationToken);
         }
+        /// <inheritdoc />
+        public async Task<(IReadOnlyList<Guid> ScorerIds, IReadOnlyList<Guid> AssistIds)> GetCareerCreditsByCompetitionIdAsync(
+            Guid competitionId,
+            CancellationToken cancellationToken = default)
+        {
+            List<FloorballGoal> goals = await _entities
+                .AsNoTracking()
+                .Where(m => m.CompetitionId == competitionId)
+                .SelectMany(m => m.Events)
+                .OfType<FloorballGoal>()
+                .Where(g => g.GoalType != FloorballGoalType.OwnGoal)
+                .ToListAsync(cancellationToken);
+
+            List<Guid> scorers = goals.Select(g => g.ScoringPlayerId).OfType<Guid>().ToList();
+            List<Guid> assists = goals
+                .SelectMany(g => new[] { g.AssistingPlayerId, g.SecondaryAssistingPlayerId })
+                .OfType<Guid>()
+                .ToList();
+            return (scorers, assists);
+        }
     }
-} 
+}

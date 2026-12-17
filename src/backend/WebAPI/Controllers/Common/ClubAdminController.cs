@@ -1,4 +1,5 @@
 using Application.Common;
+using Application.Features.Common.Shared.DTOs;
 using Application.Features.Common.Organization.ClubAdmin.DTOs;
 using Application.Features.Common.Organization.ClubAdmin.Queries;
 using Application.Features.Floorball.Matches.Commands;
@@ -208,6 +209,72 @@ public class ClubAdminController : BaseApiController
             new FootballJerseyNumberCommand(teamId, playerId, request.JerseyNumber, request.CompetitionId));
 
         return HandleResult(result, "Jersey number updated successfully", "Failed to update jersey number");
+    }
+
+    /// <summary>
+    /// Gets the lineup the team used in its previous match, for copying into this one.
+    /// </summary>
+    [HttpGet("floorball/matches/{matchId:guid}/teams/{teamId:guid}/previous-lineup")]
+    [ProducesResponseType(typeof(ApiResponse<PreviousLineupDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<PreviousLineupDto>>> GetPreviousFloorballLineup(
+        Guid matchId,
+        Guid teamId,
+        CancellationToken cancellationToken)
+    {
+        ActionResult? accessError = await CheckFloorballTeamAccessAsync(teamId);
+        if (accessError != null)
+        {
+            return accessError;
+        }
+
+        Result<PreviousLineupDto> result = await _mediator.Send(
+            new GetPreviousFloorballLineupQuery(matchId, teamId), cancellationToken);
+        return HandleResult(result, "Previous lineup retrieved", "Match not found");
+    }
+
+    /// <summary>
+    /// Gets the lineup the team used in its previous match, for copying into this one.
+    /// </summary>
+    [HttpGet("football/matches/{matchId:guid}/teams/{teamId:guid}/previous-lineup")]
+    [ProducesResponseType(typeof(ApiResponse<PreviousLineupDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<PreviousLineupDto>>> GetPreviousFootballLineup(
+        Guid matchId,
+        Guid teamId,
+        CancellationToken cancellationToken)
+    {
+        ActionResult? accessError = await CheckFootballTeamAccessAsync(teamId);
+        if (accessError != null)
+        {
+            return accessError;
+        }
+
+        Result<PreviousLineupDto> result = await _mediator.Send(
+            new GetPreviousFootballLineupQuery(matchId, teamId), cancellationToken);
+        return HandleResult(result, "Previous lineup retrieved", "Match not found");
+    }
+
+    /// <summary>
+    /// Gets the lineup the team used in its previous match, for copying into this one.
+    /// </summary>
+    [HttpGet("hockey/matches/{matchId:guid}/teams/{teamId:guid}/previous-lineup")]
+    [ProducesResponseType(typeof(ApiResponse<PreviousLineupDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ApiResponse<PreviousLineupDto>>> GetPreviousHockeyLineup(
+        Guid matchId,
+        Guid teamId,
+        CancellationToken cancellationToken)
+    {
+        ActionResult? accessError = await CheckHockeyTeamAccessAsync(teamId);
+        if (accessError != null)
+        {
+            return accessError;
+        }
+
+        Result<PreviousLineupDto> result = await _mediator.Send(
+            new GetPreviousHockeyLineupQuery(matchId, teamId), cancellationToken);
+        return HandleResult(result, "Previous lineup retrieved", "Match not found");
     }
 
     /// <summary>

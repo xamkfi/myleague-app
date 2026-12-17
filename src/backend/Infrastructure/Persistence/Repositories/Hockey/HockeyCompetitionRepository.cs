@@ -149,12 +149,49 @@ public class HockeyCompetitionRepository : IHockeyCompetitionRepository
             _dbContext.HockeyCompetitionDivisionTeams.RemoveRange(divisionTeams);
         }
 
-        HockeySeason? season = await _dbContext.HockeySeasons
+        // Group teams restrict the competition team in the same way.
+        List<HockeyTournamentGroupTeam> groupTeams = await _dbContext.HockeyTournamentGroupTeams
+            .Where(team => _dbContext.HockeyCompetitionTeams
+                .Any(entry => entry.Id == team.CompetitionTeamId && entry.CompetitionId == id))
+            .ToListAsync(cancellationToken);
+        _dbContext.HockeyTournamentGroupTeams.RemoveRange(groupTeams);
+
+        // EF only deletes the rows above before the competition teams when the competition teams are tracked too.
+        List<HockeyCompetitionTeam> competitionTeams = await _dbContext.HockeyCompetitionTeams
+            .Where(team => team.CompetitionId == id)
+            .ToListAsync(cancellationToken);
+        _dbContext.HockeyCompetitionTeams.RemoveRange(competitionTeams);
+
+        HockeyCompetition? competition = await _dbContext.HockeyCompetitions
             .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
-        if (season != null)
+        if (competition != null)
         {
-            _dbContext.HockeySeasons.Remove(season);
+            _dbContext.HockeyCompetitions.Remove(competition);
         }
+    }
+
+    public async Task DeleteCompetitionRostersAsync(Guid competitionId, CancellationToken cancellationToken = default)
+    {
+        List<Guid> rosterIds = await _dbContext.HockeyTeamPlayers
+            .Where(player => player.CompetitionId == competitionId
+                && !_dbContext.HockeyMatchActivePlayers.Any(active => active.TeamPlayerId == player.Id)
+                && !_dbContext.HockeyPlayerCompetitionStatistics.Any(stat => stat.TeamPlayerId == player.Id)
+                && !_dbContext.HockeyGoalieCompetitionStatistics.Any(stat => stat.TeamPlayerId == player.Id))
+            .Select(player => player.Id)
+            .ToListAsync(cancellationToken);
+
+        if (rosterIds.Count == 0)
+        {
+            return;
+        }
+
+        // Team lines restrict the roster row.
+        await _dbContext.HockeyLinePlayers
+            .Where(linePlayer => rosterIds.Contains(linePlayer.TeamPlayerId))
+            .ExecuteDeleteAsync(cancellationToken);
+        await _dbContext.HockeyTeamPlayers
+            .Where(player => rosterIds.Contains(player.Id))
+            .ExecuteDeleteAsync(cancellationToken);
     }
 
     public void MarkNewContentBlocksAdded(HockeySeason season, IReadOnlyCollection<Guid> existingBlockIds)

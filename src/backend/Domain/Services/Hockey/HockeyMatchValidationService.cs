@@ -101,7 +101,8 @@ public static class HockeyMatchValidationService
 
         List<HockeyMatchActivePlayer> active = selection.ActivePlayers.Where(p => p.IsActive).ToList();
         IEnumerable<IGrouping<int, HockeyMatchActivePlayer>> duplicateJerseys = active
-            .GroupBy(p => p.JerseyNumber)
+            .Where(p => p.JerseyNumber is not null)
+            .GroupBy(p => p.JerseyNumber!.Value)
             .Where(g => g.Count() > 1);
         foreach (IGrouping<int, HockeyMatchActivePlayer> group in duplicateJerseys)
             errors.Add($"Match team {matchTeam.Id} has duplicate jersey number {group.Key}.");

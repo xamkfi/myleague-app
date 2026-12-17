@@ -65,6 +65,24 @@ namespace MyLeague.Infrastructure.Persistence.Repositories.Football
                 .ToListAsync();
         }
 
+        public async Task<FootballMatch?> GetPreviousWithLineupAsync(
+            Guid teamId,
+            Guid matchId,
+            DateTime before,
+            CancellationToken cancellationToken = default)
+        {
+            return await _dbContext.FootballMatches
+                .AsNoTracking()
+                .AsSplitQuery()
+                .Include(m => m.Lineup)
+                .Where(m => m.Id != matchId
+                    && m.ScheduledDateTime <= before
+                    && m.Status != FootballMatchStatus.Cancelled
+                    && m.Lineup.Any(p => p.TeamId == teamId))
+                .OrderByDescending(m => m.ScheduledDateTime)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
         /// <summary>
         /// Gets paginated football matches with filtering support
         /// </summary>
@@ -664,6 +682,21 @@ namespace MyLeague.Infrastructure.Persistence.Repositories.Football
                         || (m.AwayTeamId.HasValue && ids.Contains(m.AwayTeamId.Value))))
                 .OrderByDescending(m => m.ScheduledDateTime)
                 .ToListAsync(cancellationToken);
+        }
+        /// <inheritdoc />
+        public async Task<(IReadOnlyList<Guid> ScorerIds, IReadOnlyList<Guid> AssistIds)> GetCareerCreditsByCompetitionIdAsync(
+            Guid competitionId,
+            CancellationToken cancellationToken = default)
+        {
+            // Querying the goal set directly: EF cannot translate SelectMany over the match events here.
+            List<FootballGoal> goals = await _dbContext.Set<FootballGoal>()
+                .AsNoTracking()
+                .Where(g => g.GoalType != FootballGoalType.OwnGoal && _entities.Any(m => m.Id == g.MatchId && m.CompetitionId == competitionId))
+                .ToListAsync(cancellationToken);
+
+            List<Guid> scorers = goals.Select(g => g.ScoringPlayerId).OfType<Guid>().ToList();
+            List<Guid> assists = goals.Select(g => g.AssistingPlayerId).OfType<Guid>().ToList();
+            return (scorers, assists);
         }
     }
 }

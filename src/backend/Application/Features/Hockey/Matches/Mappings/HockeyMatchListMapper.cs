@@ -10,7 +10,8 @@ public static class HockeyMatchListMapper
 {
     public static HockeyMatchListDto ToDto(
         HockeyMatch match,
-        IReadOnlyDictionary<Guid, string> teamNames)
+        IReadOnlyDictionary<Guid, string> teamNames,
+        IReadOnlyDictionary<Guid, string>? teamLogos = null)
     {
         Guid? homeTeamId = match.HomeTeamId;
         Guid? awayTeamId = match.AwayTeamId;
@@ -28,21 +29,24 @@ public static class HockeyMatchListMapper
             ResolveTeamName(homeTeamId, teamNames),
             ResolveTeamName(awayTeamId, teamNames),
             match.HomeScore,
-            match.AwayScore);
+            match.AwayScore,
+            ResolveTeamName(homeTeamId, teamLogos),
+            ResolveTeamName(awayTeamId, teamLogos));
     }
 
     public static IReadOnlyList<HockeyMatchListDto> ToDtos(
         IEnumerable<HockeyMatch> matches,
-        IReadOnlyDictionary<Guid, string> teamNames)
+        IReadOnlyDictionary<Guid, string> teamNames,
+        IReadOnlyDictionary<Guid, string>? teamLogos = null)
     {
-        return matches.Select(match => ToDto(match, teamNames)).ToList();
+        return matches.Select(match => ToDto(match, teamNames, teamLogos)).ToList();
     }
 
     private static string? ResolveTeamName(
         Guid? teamId,
-        IReadOnlyDictionary<Guid, string> teamNames)
+        IReadOnlyDictionary<Guid, string>? values)
     {
-        if (teamId is Guid id && teamNames.TryGetValue(id, out string? name))
+        if (teamId is Guid id && values is not null && values.TryGetValue(id, out string? name))
         {
             return name;
         }

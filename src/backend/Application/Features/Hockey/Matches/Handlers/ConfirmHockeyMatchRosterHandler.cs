@@ -96,7 +96,8 @@ public class ConfirmHockeyMatchRosterHandler
                 matchTeam.Id,
                 teamPlayers,
                 request.Source,
-                request.ConfirmedByUserId);
+                request.ConfirmedByUserId,
+                request.GoalieTeamPlayerId);
 
             HockeyDomainValidationResult validation = HockeyRosterValidationService.ValidateMatchSelection(selection, rosterRules);
             if (!validation.IsValid)

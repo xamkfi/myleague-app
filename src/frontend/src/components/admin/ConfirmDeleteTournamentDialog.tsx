@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 export interface DeleteTournamentTarget {
@@ -13,7 +14,8 @@ interface ConfirmDeleteTournamentDialogProps {
   tournament: DeleteTournamentTarget;
   deleting: boolean;
   error: string | null;
-  onConfirm: () => void;
+  /** `force` is true when the tournament is deleted together with its matches. */
+  onConfirm: (force: boolean) => void;
   onCancel: () => void;
 }
 
@@ -26,7 +28,9 @@ export default function ConfirmDeleteTournamentDialog({
 }: ConfirmDeleteTournamentDialogProps) {
   const { t } = useTranslation();
   const isDraft = tournament.status === 'Draft';
-  const matchesBlockDelete = !isDraft && tournament.matchCount > 0;
+  const needsForce = !isDraft && tournament.matchCount > 0;
+  const [typedName, setTypedName] = useState('');
+  const nameConfirmed = !needsForce || typedName.trim() === tournament.name.trim();
 
   return (
     <div className="modal-overlay">
@@ -83,14 +87,31 @@ export default function ConfirmDeleteTournamentDialog({
                 { matchCount: tournament.matchCount },
               )}
             </p>
-          ) : matchesBlockDelete ? (
-            <p className="warning-text">
-              {t(
-                'common.tournamentDelete.matchesBlock',
-                'This tournament has {{matchCount}} matches. Remove those matches before deleting the tournament.',
-                { matchCount: tournament.matchCount },
-              )}
-            </p>
+          ) : needsForce ? (
+            <>
+              <p className="warning-text">
+                {t(
+                  'common.tournamentDelete.forceDetail',
+                  'This also deletes {{matchCount}} matches, their results and the statistics earned in them. This cannot be undone.',
+                  { matchCount: tournament.matchCount },
+                )}
+              </p>
+              <label className="delete-tournament-confirm">
+                <span>
+                  {t('common.tournamentDelete.typeName', 'Type the tournament name "{{name}}" to confirm', {
+                    name: tournament.name,
+                  })}
+                </span>
+                <input
+                  type="text"
+                  value={typedName}
+                  onChange={(event) => setTypedName(event.target.value)}
+                  disabled={deleting}
+                  autoComplete="off"
+                  style={{ display: 'block', width: '100%', marginTop: '0.5rem', padding: '0.5rem' }}
+                />
+              </label>
+            </>
           ) : (
             <p className="warning-text">
               {t('common.tournamentDelete.warning', 'This cannot be undone.')}
@@ -107,8 +128,8 @@ export default function ConfirmDeleteTournamentDialog({
           <button
             type="button"
             className="btn btn-danger"
-            onClick={onConfirm}
-            disabled={deleting || matchesBlockDelete}
+            onClick={() => onConfirm(needsForce)}
+            disabled={deleting || !nameConfirmed}
           >
             {deleting
               ? t('common.deleting', 'Deleting...')

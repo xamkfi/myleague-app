@@ -145,6 +145,14 @@ export function resolveHockeyCareerPlayerId(
   return undefined;
 }
 
+/** "#7 Name", or just the name for a player dressed without a jersey number. */
+export function formatJerseyName(jerseyNumber: number | null | undefined, name: string): string {
+  if (jerseyNumber == null) {
+    return name;
+  }
+  return name ? `#${jerseyNumber} ${name}` : `#${jerseyNumber}`;
+}
+
 export function hockeyActivePlayerLabel(
   match: HockeyMatchDto,
   matchActivePlayerId: string | null | undefined,
@@ -160,7 +168,7 @@ export function hockeyActivePlayerLabel(
       continue;
     }
     const name = playerNames.get(player.teamPlayerId) ?? '';
-    return name ? `#${player.jerseyNumber} ${name}` : `#${player.jerseyNumber}`;
+    return formatJerseyName(player.jerseyNumber, name);
   }
 
   return '';
@@ -185,7 +193,7 @@ export function buildHockeyJerseyByCareerPlayerId(
     const career = teams.find((team) => team.id === side.teamId);
     for (const active of side.activePlayers) {
       const playerId = career?.roster.find((row) => row.id === active.teamPlayerId)?.playerId;
-      if (playerId && Number.isFinite(active.jerseyNumber)) {
+      if (playerId && active.jerseyNumber != null) {
         jerseys.set(playerId, active.jerseyNumber);
       }
     }

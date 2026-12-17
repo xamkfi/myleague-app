@@ -127,13 +127,14 @@ export const hockeyMatchService = {
     matchId: string,
     matchTeamId: string,
     teamPlayerIds: string[],
+    goalieTeamPlayerId?: string,
   ): Promise<HockeyMatchDto> =>
     hockeyRequest<HockeyMatchDto>(
       `/HockeyMatch/${matchId}/roster/confirm`,
       'Failed to confirm roster',
       {
         method: 'POST',
-        ...jsonBody({ matchTeamId, teamPlayerIds, source: 'CopiedFromTeamRoster' }),
+        ...jsonBody({ matchTeamId, teamPlayerIds, goalieTeamPlayerId, source: 'CopiedFromTeamRoster' }),
       },
     ),
 

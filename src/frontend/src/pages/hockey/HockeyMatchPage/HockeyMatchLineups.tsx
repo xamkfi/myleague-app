@@ -1,3 +1,4 @@
+import { formatJerseyName } from '../../../utils/hockeyLookups';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -52,7 +53,7 @@ function HockeyMatchLineups({
       if (rank !== 0) {
         return rank;
       }
-      return a.jerseyNumber - b.jerseyNumber;
+      return (a.jerseyNumber ?? Number.MAX_SAFE_INTEGER) - (b.jerseyNumber ?? Number.MAX_SAFE_INTEGER);
     });
 
     return (
@@ -74,12 +75,12 @@ function HockeyMatchLineups({
                 : roster?.captainRole === 'AlternateCaptain'
                   ? ' (A)'
                   : '';
-              const label = playerNames.get(player.teamPlayerId) ?? `#${player.jerseyNumber}`;
+              const label = playerNames.get(player.teamPlayerId) ?? formatJerseyName(player.jerseyNumber, '');
               return (
                 <div key={player.id} className="lineup-row lineup-row-player">
                   <div className="lineup-col-number">
                     <span className="jersey-badge licence-anchor">
-                      {player.jerseyNumber}
+                      {player.jerseyNumber ?? '–'}
                       {roster && <LicenceStatusDot active={hockeyLicenceActive(roster)} />}
                     </span>
                   </div>

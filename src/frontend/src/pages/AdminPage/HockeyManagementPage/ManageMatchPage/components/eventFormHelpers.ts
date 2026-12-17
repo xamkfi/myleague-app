@@ -1,3 +1,4 @@
+import { formatJerseyName } from '../../../../../utils/hockeyLookups';
 import type { HockeyMatchActivePlayerDto } from '../../../../../types/hockey/hockeyTypes';
 
 export interface HockeyFormPlayer {
@@ -40,8 +41,7 @@ export const sortPlayersForSelect = (players: readonly HockeyFormPlayer[]): Hock
 };
 
 export const formatPlayerOptionLabel = (player: HockeyFormPlayer): string => {
-  const jersey = player.jerseyNumber !== undefined ? `#${player.jerseyNumber}` : '#??';
-  return `${jersey} - ${player.name}`;
+  return player.jerseyNumber !== undefined ? `#${player.jerseyNumber} - ${player.name}` : player.name;
 };
 
 /**
@@ -72,8 +72,8 @@ export const toFormPlayers = (
 ): HockeyFormPlayer[] => {
   return players.map((player) => ({
     id: player.id,
-    jerseyNumber: player.jerseyNumber,
-    name: names.get(player.teamPlayerId) ?? `#${player.jerseyNumber}`,
+    jerseyNumber: player.jerseyNumber ?? undefined,
+    name: names.get(player.teamPlayerId) ?? formatJerseyName(player.jerseyNumber, ''),
     isGoalie: player.isGoalie || player.position === 'Goalie',
     position: player.position,
   }));

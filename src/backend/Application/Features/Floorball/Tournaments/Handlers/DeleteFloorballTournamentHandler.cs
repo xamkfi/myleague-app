@@ -1,3 +1,6 @@
+using System.Linq;
+using System.Collections.Generic;
+using Application.Features.Common.CrossCutting.MatchTimer.Services;
 using Application.Features.Floorball.Tournaments.Commands;
 using Application.Common;
 using Domain.Entities.Floorball.Competitions;
@@ -26,6 +29,8 @@ namespace Application.Features.Floorball.Tournaments.Handlers;
 ///     and the competition-team join rows are all wiped automatically. This makes botched JSON
 ///     imports easy to clean up without forcing the user to delete every match by hand.
 ///
+///   • <c>Force</c> — an admin confirmed that the tournament is thrown away whatever its status.
+///
 ///   • Any other status (GroupStage, PlayoffStage, Completed, Cancelled) — refuse the delete when
 ///     matches exist. Those statuses imply real game data (events, statistics, fan-facing history)
 ///     that an admin should consciously remove before discarding the tournament. The error message
@@ -35,17 +40,26 @@ public class DeleteFloorballTournamentHandler : IRequestHandler<DeleteFloorballT
 {
     private readonly IFloorballTournamentRepository _tournamentRepository;
     private readonly IFloorballMatchRepository _matchRepository;
+    private readonly IFloorballPlayerRepository _playerRepository;
+    private readonly IFloorballStatisticsRepository _statisticsRepository;
+    private readonly IMatchTimerService _timerService;
     private readonly IFloorballUnitOfWork _unitOfWork;
     private readonly ILogger<DeleteFloorballTournamentHandler> _logger;
 
     public DeleteFloorballTournamentHandler(
         IFloorballTournamentRepository tournamentRepository,
         IFloorballMatchRepository matchRepository,
+        IFloorballPlayerRepository playerRepository,
+        IFloorballStatisticsRepository statisticsRepository,
+        IMatchTimerService timerService,
         IFloorballUnitOfWork unitOfWork,
         ILogger<DeleteFloorballTournamentHandler> logger)
     {
         _tournamentRepository = tournamentRepository;
         _matchRepository = matchRepository;
+        _playerRepository = playerRepository;
+        _statisticsRepository = statisticsRepository;
+        _timerService = timerService;
         _unitOfWork = unitOfWork;
         _logger = logger;
     }
@@ -59,6 +73,12 @@ public class DeleteFloorballTournamentHandler : IRequestHandler<DeleteFloorballT
             {
                 _logger.LogWarning("Attempt to delete non-existent floorball tournament with ID: {TournamentId}", request.CompetitionId);
                 return Result.NotFound("FloorballTournament", request.CompetitionId);
+            }
+
+            if (request.Force)
+            {
+                await ForceDeleteAsync(request.CompetitionId, cancellationToken);
+                return Result.Success();
             }
 
             bool isDraft = tournament.TournamentStatus == FloorballTournamentStatus.Draft;
@@ -117,5 +137,59 @@ public class DeleteFloorballTournamentHandler : IRequestHandler<DeleteFloorballT
                 "An error occurred while deleting the floorball tournament.",
                 ex.Flatten());
         }
+    }
+    /// <summary>
+    /// Removes the tournament with everything played in it: matches, competition statistics and
+    /// competition rosters. Career goals and assists earned in it are taken back from the players.
+    /// </summary>
+    private async Task ForceDeleteAsync(Guid competitionId, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<FloorballMatch> matches =
+            await _matchRepository.GetByCompetitionIdReadOnlyAsync(competitionId, cancellationToken);
+        List<Guid> runningMatchIds = matches
+            .Where(match => match.Status == FloorballMatchStatus.InProgress)
+            .Select(match => match.Id)
+            .ToList();
+
+        await _unitOfWork.ExecuteInTransactionAsync(
+            async token =>
+            {
+                (IReadOnlyList<Guid> scorerIds, IReadOnlyList<Guid> assistIds) =
+                    await _matchRepository.GetCareerCreditsByCompetitionIdAsync(competitionId, token);
+                foreach (Guid scorerId in scorerIds)
+                {
+                    FloorballPlayer? scorer = await _playerRepository.GetByIdAsync(scorerId);
+                    scorer?.RemoveGoal();
+                }
+
+                foreach (Guid assistId in assistIds)
+                {
+                    FloorballPlayer? assistant = await _playerRepository.GetByIdAsync(assistId);
+                    assistant?.RemoveAssist();
+                }
+
+                await _unitOfWork.SaveChangesAsync(token);
+                await _matchRepository.DeleteAllByCompetitionIdAsync(competitionId, token);
+                await _statisticsRepository.ResetCompetitionStatisticsAsync(competitionId, token);
+                await _tournamentRepository.DeleteCompetitionRostersAsync(competitionId, token);
+
+                FloorballTournament? tournament = await _tournamentRepository.GetByIdAsync(competitionId, token);
+                if (tournament != null)
+                {
+                    await _tournamentRepository.DeleteAsync(tournament, token);
+                    await _unitOfWork.SaveChangesAsync(token);
+                }
+            },
+            cancellationToken);
+
+        foreach (Guid matchId in runningMatchIds)
+        {
+            await _timerService.DestroyTimerAsync(matchId);
+        }
+
+        _logger.LogInformation(
+            "Force deleted floorball tournament {TournamentId} with {MatchCount} match(es).",
+            competitionId,
+            matches.Count);
     }
 }

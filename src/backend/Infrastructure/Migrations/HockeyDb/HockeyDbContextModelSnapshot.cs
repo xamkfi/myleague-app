@@ -659,7 +659,7 @@ namespace MyLeague.Infrastructure.Migrations.HockeyDb
                     b.Property<bool>("IsStartingPlayer")
                         .HasColumnType("boolean");
 
-                    b.Property<int>("JerseyNumber")
+                    b.Property<int?>("JerseyNumber")
                         .HasColumnType("integer");
 
                     b.Property<Guid>("MatchPlayerSelectionId")
