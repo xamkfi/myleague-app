@@ -147,7 +147,8 @@ Full route list: [root README](../../../README.md#api-overview). Route prefixes 
 | Floorball | `/api/floorballteam`, `/api/floorballseason`, `/api/floorball-matches`, `/api/floorball/statistics` |
 | Football | `/api/footballteam`, `/api/footballseason`, `/api/football-matches`, `/api/football/statistics` |
 | Hockey | `/api/hockeyteam`, `/api/hockeyseason`, `/api/hockeymatch`, `/api/HockeyStatistics` |
-| Previous lineup | `GET .../matches/{matchId}/teams/{teamId}/previous-lineup` under `/api/floorball-matches`, `/api/football-matches` and `/api/HockeyMatch` (`MatchOperators`), and `/api/club-admin/{sport}/matches` (own teams) |
+| Previous lineup | `GET .../matches/{matchId}/teams/{teamId}/previous-lineup` under `/api/floorball-matches`, `/api/football-matches` and `/api/HockeyMatch` (`MatchOperators`), and `/api/club-admin/{sport}/matches` (own teams). Returns player names so the UI can name the players it could not copy |
+| Hockey rosters, both sides | `POST /api/HockeyMatch/{matchId}/rosters/confirm` (`MatchOperators`) confirms several sides and their active goalies in one save; if any side is rejected, none changes. `roster/confirm` still confirms one side, and the club-admin hockey roster takes an optional `goalieTeamPlayerId` |
 | Real-time | `/api/hubs/domainevent` |
 | Ops | `/health`, `/health/ready`, `/health/live`, `/health-ui`, `/api/health`, `/api/version` |
 

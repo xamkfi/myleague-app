@@ -15,6 +15,7 @@ import { FootballPosition } from '../../../types/football/footballTypes';
 import type { ClubAdminSport } from '../../../types/clubAdmin/clubAdminTypes';
 import { loadHockeyRosterNameMaps, loadTeamNameMap } from '../../../utils/hockeyLookups';
 import GoalieSearchSelect from './components/GoalieSearchSelect';
+import { apiErrorToText } from '../../../utils/apiErrorMessages';
 import CopyPreviousLineupButton from '../../../components/match/CopyPreviousLineupButton';
 import { previousLineupService, type PreviousLineup } from '../../../api/common/previousLineupService';
 import './ClubAdminMatchRosterPage.scss';
@@ -90,9 +91,9 @@ function isInMatchRoster(
   player: RosterPlayerOption,
   selections: Record<string, SelectionState>,
   goalieId: string,
-  isFloorball: boolean,
+  hasGoaliePicker: boolean,
 ): boolean {
-  if (isFloorball && player.playerId === goalieId) return true;
+  if (hasGoaliePicker && player.playerId === goalieId) return true;
   return Boolean(selections[player.playerId]?.selected);
 }
 
@@ -101,6 +102,8 @@ function ClubAdminMatchRosterPage() {
   const { sport, teamId, matchId } = useParams<{ sport: ClubAdminSport; teamId: string; matchId: string }>();
   const isFloorball = sport === 'floorball';
   const isHockey = sport === 'hockey';
+  // Floorball and hockey pick the goalie separately; in hockey any player can keep goal.
+  const hasGoaliePicker = isFloorball || isHockey;
 
   const [matchInfo, setMatchInfo] = useState<MatchInfo | null>(null);
   const [players, setPlayers] = useState<RosterPlayerOption[]>([]);
@@ -142,15 +145,21 @@ function ClubAdminMatchRosterPage() {
           defaultPosition: p.position,
         })));
 
+        const activeGoalie = dressed.find((ap) => ap.id === matchTeam?.activeGoalieMatchPlayerId)
+          ?? dressed.find((ap) => ap.isGoalie && ap.isActive);
+        const initialGoalieId = activeGoalie && activeRoster.some((p) => p.id === activeGoalie.teamPlayerId)
+          ? activeGoalie.teamPlayerId
+          : '';
         const initialSelections: Record<string, SelectionState> = {};
         activeRoster.forEach((p) => {
           const existing = dressed.find((ap) => ap.teamPlayerId === p.id);
           initialSelections[p.id] = {
-            selected: existing !== undefined,
+            selected: existing !== undefined && p.id !== initialGoalieId,
             position: p.position,
           };
         });
         setSelections(initialSelections);
+        setGoalieId(initialGoalieId);
         setHasExistingRoster(Boolean(matchTeam?.isConfirmedRoster || dressed.length > 0));
       } else if (isFloorball) {
         const matchResponse = await floorballMatchService.getById(matchId);
@@ -224,7 +233,7 @@ function ClubAdminMatchRosterPage() {
         setHasExistingRoster(lineup.length > 0);
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('clubAdmin.loadMatchError', 'Failed to load the match'));
+      setError(apiErrorToText(err, t('clubAdmin.loadMatchError', 'Failed to load the match'), t));
     } finally {
       setIsLoading(false);
     }
@@ -238,21 +247,21 @@ function ClubAdminMatchRosterPage() {
     return players
       .filter((player) => {
         if (!matchesPlayerSearch(player, searchQuery)) return false;
-        const inRoster = isInMatchRoster(player, selections, goalieId, isFloorball);
+        const inRoster = isInMatchRoster(player, selections, goalieId, hasGoaliePicker);
         if (listFilter === 'selected') return inRoster;
         if (listFilter === 'available') return !inRoster;
         return true;
       })
       .sort((a, b) => {
-        const aGoalie = isFloorball && a.playerId === goalieId;
-        const bGoalie = isFloorball && b.playerId === goalieId;
+        const aGoalie = hasGoaliePicker && a.playerId === goalieId;
+        const bGoalie = hasGoaliePicker && b.playerId === goalieId;
         if (aGoalie !== bGoalie) return aGoalie ? -1 : 1;
         const aNum = a.jerseyNumber ?? Number.MAX_SAFE_INTEGER;
         const bNum = b.jerseyNumber ?? Number.MAX_SAFE_INTEGER;
         if (aNum !== bNum) return aNum - bNum;
         return a.playerName.localeCompare(b.playerName, undefined, { sensitivity: 'base' });
       });
-  }, [players, searchQuery, listFilter, selections, goalieId, isFloorball]);
+  }, [players, searchQuery, listFilter, selections, goalieId, hasGoaliePicker]);
 
   const toggleSelected = (playerId: string) => {
     setSelections((prev) => ({
@@ -264,7 +273,7 @@ function ClubAdminMatchRosterPage() {
   const setVisibleSelected = (selected: boolean) => {
     const visibleIds = new Set(
       filteredPlayers
-        .filter((player) => !(isFloorball && player.playerId === goalieId))
+        .filter((player) => !(hasGoaliePicker && player.playerId === goalieId))
         .map((player) => player.playerId),
     );
     setSelections((prev) => {
@@ -284,26 +293,32 @@ function ClubAdminMatchRosterPage() {
   };
 
   /** Fills the selection from the team's previous lineup. Nothing is saved yet. */
-  const copyLineup = (lineup: PreviousLineup): number => {
+  const copyLineup = (lineup: PreviousLineup): string[] => {
     const previous = new Map(lineup.players.map((entry) => [entry.playerId, entry]));
     const known = new Set(players.map((player) => player.careerPlayerId));
     const previousIds = [...previous.keys()];
-    if (lineup.goaliePlayerId && isFloorball) previousIds.push(lineup.goaliePlayerId);
+    if (lineup.goaliePlayerId && hasGoaliePicker && !previous.has(lineup.goaliePlayerId)) {
+      previousIds.push(lineup.goaliePlayerId);
+    }
+    // Hockey roster rows are per competition, so the goalie is matched by the career player id.
+    const copiedGoalie = lineup.goaliePlayerId
+      ? players.find((player) => player.careerPlayerId === lineup.goaliePlayerId)
+      : undefined;
     setSelections((prev) => {
       const next: Record<string, SelectionState> = { ...prev };
       for (const player of players) {
         const entry = previous.get(player.careerPlayerId);
         next[player.playerId] = {
-          selected: entry !== undefined,
+          selected: entry !== undefined && !(hasGoaliePicker && player === copiedGoalie),
           position: entry && !isHockey ? entry.position : prev[player.playerId].position,
         };
       }
       return next;
     });
-    if (isFloorball && lineup.goaliePlayerId && known.has(lineup.goaliePlayerId)) {
-      setGoalieId(lineup.goaliePlayerId);
+    if (hasGoaliePicker && copiedGoalie) {
+      setGoalieId(copiedGoalie.playerId);
     }
-    return previousIds.filter((id) => !known.has(id)).length;
+    return previousIds.filter((id) => !known.has(id));
   };
 
   const handleSave = async () => {
@@ -315,9 +330,10 @@ function ClubAdminMatchRosterPage() {
     try {
       if (isHockey) {
         const teamPlayerIds = players
-          .filter((p) => selections[p.playerId]?.selected)
+          .filter((p) => selections[p.playerId]?.selected && p.playerId !== goalieId)
           .map((p) => p.playerId);
-        await clubAdminService.announceHockeyRoster(matchId, teamId, teamPlayerIds);
+        if (goalieId) teamPlayerIds.push(goalieId);
+        await clubAdminService.announceHockeyRoster(matchId, teamId, teamPlayerIds, goalieId || undefined);
       } else if (isFloorball) {
         const selectedPlayers = players
           .filter((p) => selections[p.playerId]?.selected && p.playerId !== goalieId)
@@ -345,7 +361,7 @@ function ClubAdminMatchRosterPage() {
       setHasExistingRoster(true);
       setSuccessMessage(t('clubAdmin.rosterSaved', 'The match roster has been announced. It is now visible in the match view.'));
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : t('clubAdmin.rosterSaveError', 'Failed to announce the match roster'));
+      setError(apiErrorToText(err, t('clubAdmin.rosterSaveError', 'Failed to announce the match roster'), t));
     } finally {
       setIsSaving(false);
     }
@@ -358,9 +374,9 @@ function ClubAdminMatchRosterPage() {
     });
   };
 
-  const selectedCount = isHockey
-    ? players.filter((p) => selections[p.playerId]?.selected).length
-    : players.filter((p) => selections[p.playerId]?.selected && p.playerId !== goalieId).length;
+  const selectedFieldCount = players.filter((p) => selections[p.playerId]?.selected && p.playerId !== goalieId).length;
+  // The hockey minimum counts every dressed player, the goalie included.
+  const selectedCount = isHockey && goalieId ? selectedFieldCount + 1 : selectedFieldCount;
   const isScheduled = matchInfo?.status === 'Scheduled';
   const columnCount = isHockey ? 2 : 3;
   const hasActiveFilters = searchQuery.trim() !== '' || listFilter !== 'all';
@@ -402,7 +418,7 @@ function ClubAdminMatchRosterPage() {
 
           {isScheduled && (
             <div className="club-admin-roster-card">
-              {isFloorball && !isHockey && (
+              {hasGoaliePicker && (
                 <div className="club-admin-goalie-row">
                   <label htmlFor="goalie-select" className="club-admin-goalie-label">
                     {t('clubAdmin.goalie')}
@@ -500,8 +516,8 @@ function ClubAdminMatchRosterPage() {
                   <tbody>
                     {filteredPlayers.map((player) => {
                       const selection = selections[player.playerId];
-                      const isGoalie = isFloorball && goalieId === player.playerId;
-                      const isSelected = isInMatchRoster(player, selections, goalieId, isFloorball);
+                      const isGoalie = hasGoaliePicker && goalieId === player.playerId;
+                      const isSelected = isInMatchRoster(player, selections, goalieId, hasGoaliePicker);
                       const rowClass = [
                         isGoalie ? 'club-admin-roster-row--goalie' : '',
                         isSelected && !isGoalie ? 'club-admin-roster-row--selected' : '',

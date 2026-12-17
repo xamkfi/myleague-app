@@ -2,12 +2,13 @@ import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PreviousLineup } from '../../api/common/previousLineupService';
+import { apiErrorToText } from '../../utils/apiErrorMessages';
 import './CopyPreviousLineupButton.scss';
 
 interface CopyPreviousLineupButtonProps {
   load: () => Promise<PreviousLineup>;
-  /** Fills the lineup selection and returns how many players could not be copied. */
-  onCopy: (lineup: PreviousLineup) => number;
+  /** Fills the lineup selection and returns the ids of the players that could not be copied. */
+  onCopy: (lineup: PreviousLineup) => string[];
   disabled?: boolean;
 }
 
@@ -26,14 +27,19 @@ function CopyPreviousLineupButton({ load, onCopy, disabled = false }: CopyPrevio
         setMessage(t('copyLineup.none'));
         return;
       }
-      const missing = onCopy(lineup);
+      const missingIds = onCopy(lineup);
+      const nameById = new Map<string, string>(lineup.players.map((player) => [player.playerId, player.name]));
+      if (lineup.goaliePlayerId && lineup.goalieName) nameById.set(lineup.goaliePlayerId, lineup.goalieName);
+      const missing = [...new Set(missingIds)].map((id) => nameById.get(id) || t('copyLineup.unknownPlayer'));
       const date = new Date(lineup.sourceMatchDate).toLocaleString(i18n.language === 'fi' ? 'fi-FI' : 'en-GB', {
         day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit',
       });
       const copied = t('copyLineup.copied', { date });
-      setMessage(missing > 0 ? `${copied} ${t('copyLineup.missing', { count: missing })}` : copied);
+      setMessage(missing.length > 0
+        ? `${copied} ${t('copyLineup.missing', { count: missing.length, names: missing.join(', ') })}`
+        : copied);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : t('copyLineup.failed'));
+      setMessage(apiErrorToText(error, t('copyLineup.failed'), t));
     } finally {
       setBusy(false);
     }

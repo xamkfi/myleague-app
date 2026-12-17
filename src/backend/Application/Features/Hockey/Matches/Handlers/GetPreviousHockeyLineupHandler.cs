@@ -4,6 +4,7 @@ using Application.Features.Hockey.Matches.Queries;
 using Domain.Entities.Hockey.Matches;
 using Domain.Entities.Hockey.Teams;
 using Domain.Repositories.Hockey;
+using Domain.Repositories.Common;
 using MediatR;
 
 namespace Application.Features.Hockey.Matches.Handlers;
@@ -13,13 +14,19 @@ public class GetPreviousHockeyLineupHandler
 {
     private readonly IHockeyMatchRepository _matchRepository;
     private readonly IHockeyTeamRepository _teamRepository;
+    private readonly IHockeyPlayerRepository _playerRepository;
+    private readonly IPersonRepository _personRepository;
 
     public GetPreviousHockeyLineupHandler(
         IHockeyMatchRepository matchRepository,
-        IHockeyTeamRepository teamRepository)
+        IHockeyTeamRepository teamRepository,
+        IHockeyPlayerRepository playerRepository,
+        IPersonRepository personRepository)
     {
         _matchRepository = matchRepository;
         _teamRepository = teamRepository;
+        _playerRepository = playerRepository;
+        _personRepository = personRepository;
     }
 
     public async Task<Result<PreviousLineupDto>> Handle(
@@ -57,7 +64,7 @@ public class GetPreviousHockeyLineupHandler
                 continue;
             }
 
-            players.Add(new PreviousLineupPlayerDto(playerId, active.Position.ToString()));
+            players.Add(new PreviousLineupPlayerDto(playerId, string.Empty, active.Position.ToString()));
             bool isStartingGoalie = sourceSide.ActiveGoalieMatchPlayerId == active.Id;
             if (isStartingGoalie || (goaliePlayerId is null && active.IsGoalie))
             {
@@ -65,7 +72,16 @@ public class GetPreviousHockeyLineupHandler
             }
         }
 
+        Dictionary<Guid, HockeyPlayer> careers = await _playerRepository.GetByIdsAsync(
+            players.Select(player => player.PlayerId), cancellationToken);
+        Dictionary<Guid, string> names = await PreviousLineupNames.ResolveAsync(
+            careers.ToDictionary(pair => pair.Key, pair => pair.Value.PersonId), _personRepository);
+        List<PreviousLineupPlayerDto> named = players
+            .Select(player => player with { Name = names.GetValueOrDefault(player.PlayerId, string.Empty) })
+            .ToList();
+        string? goalieName = goaliePlayerId.HasValue ? names.GetValueOrDefault(goaliePlayerId.Value) : null;
+
         return Result<PreviousLineupDto>.Success(new PreviousLineupDto(
-            source.Id, source.ScheduledStartTime, goaliePlayerId, players));
+            source.Id, source.ScheduledStartTime, goaliePlayerId, goalieName, named));
     }
 }

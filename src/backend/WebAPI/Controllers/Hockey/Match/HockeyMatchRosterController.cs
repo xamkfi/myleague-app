@@ -72,6 +72,29 @@ public class HockeyMatchRosterController : BaseApiController
     }
 
     /// <summary>
+    /// Sets and confirms the rosters of several match sides in one save, with each side's goalie as its
+    /// active goalie. If any side is rejected, none of them changes.
+    /// </summary>
+    [Authorize(Roles = AuthRoles.MatchOperators)]
+    [HttpPost("{matchId:guid}/rosters/confirm")]
+    [ProducesResponseType(typeof(ApiResponse<HockeyMatchDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<ApiResponse<HockeyMatchDto>>> ConfirmRosters(
+        Guid matchId,
+        [FromBody] ConfirmHockeyMatchRostersRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        List<HockeyMatchRosterSide> sides = request.Sides
+            .Select(side => new HockeyMatchRosterSide(side.MatchTeamId, side.TeamPlayerIds, side.GoalieTeamPlayerId))
+            .ToList();
+        Result<HockeyMatchDto> result = await _mediator.Send(
+            new ConfirmHockeyMatchRostersCommand(matchId, sides, request.ConfirmedByUserId, request.Source),
+            cancellationToken);
+
+        return HandleResult(result, "Hockey match rosters confirmed successfully", "Failed to confirm rosters");
+    }
+
+    /// <summary>
     /// Deactivates a dressed roster player.
     /// </summary>
     [Authorize(Roles = AuthRoles.MatchOperators)]

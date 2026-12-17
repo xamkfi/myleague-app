@@ -52,6 +52,7 @@ Name: `PascalCase` verb + thing (`AddClubManagers`, `MakePersonBirthDateNullable
 ## After generating
 
 1. Read the `Up`/`Down` methods. Reject empty migrations, unexpected drops, or tables from another context
+   - `HockeyDbContext`: every new migration also scaffolds `DropForeignKey` + `DropColumn` for `HockeyVideoReviewRulesHockeyCompetitionRulesHockeyCompetitionD~` on `HockeyCompetitionDivisions`. That column never existed: the nested owned type's truncated name does not round-trip through the snapshot, and regenerating the snapshot does not help. Delete both operations from `Up` and their counterparts from `Down`, or the migration fails at startup
 2. Confirm TPH did not create a second competitions table
 3. Apply locally:
 

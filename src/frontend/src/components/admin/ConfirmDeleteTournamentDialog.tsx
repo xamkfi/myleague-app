@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { apiErrorToText } from '../../utils/apiErrorMessages';
 
 export interface DeleteTournamentTarget {
   id: string;
@@ -118,7 +119,7 @@ export default function ConfirmDeleteTournamentDialog({
             </p>
           )}
 
-          {error && <p className="warning-text">{error}</p>}
+          {error && <p className="warning-text">{apiErrorToText(error, t('common.error'), t)}</p>}
         </div>
 
         <div className="modal-footer">
