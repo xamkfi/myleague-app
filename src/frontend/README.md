@@ -132,7 +132,7 @@ For a full vertical slice (backend and frontend), follow [.claude/skills/create-
 ## API calls and auth
 
 - Call the API with `authFetch` from `src/api/utils/authFetch.ts`. It adds `Authorization: Bearer <token>` when a session exists. It refreshes the token before the request if it is close to expiry, and retries once after a refresh if the server answers 401. Without a session it behaves like `fetch`.
-- Read error bodies with `parseErrorResponse` (or `unwrapApiErrorMessage`) from `src/api/utils/ParseErrorResponse.tsx`.
+- Read error bodies with `parseErrorResponse` (or `unwrapApiErrorMessage`) from `src/api/utils/ParseErrorResponse.tsx`. Known English API messages are translated by `src/utils/apiErrorMessages.ts`.
 - Sign-in is passwordless. The user enters an email (`POST /api/Auth/login`), receives a code, and verifies it. The API returns an access token and a refresh token.
 - `src/api/utils/tokenManager.ts` stores tokens in `localStorage` under `myleague_auth_tokens`. It rotates the refresh token and uses the Web Locks API so two tabs do not refresh at the same time. `SessionExpiryWarning` warns the user before the session ends.
 - `AuthContext` exposes the user and role. `ProtectedRoute` redirects to the login page when there is no session, and sends a user with the wrong role to their own area.

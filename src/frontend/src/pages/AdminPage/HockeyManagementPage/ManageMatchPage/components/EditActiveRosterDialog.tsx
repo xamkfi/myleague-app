@@ -493,28 +493,16 @@ const lineupFromMatch = (
   return { players, goalieId };
 };
 
-const confirmTeamRoster = async (
-  matchId: string,
+/** The request body for one side: the goalie is always dressed. */
+const toRosterSide = (
   matchTeamId: string,
   state: TeamLineupState,
-): Promise<HockeyMatchDto> => {
+): { matchTeamId: string; teamPlayerIds: string[]; goalieTeamPlayerId?: string } => {
   const teamPlayerIds = [...state.players.keys()];
   if (state.goalieId && !teamPlayerIds.includes(state.goalieId)) {
     teamPlayerIds.push(state.goalieId);
   }
-  const confirmed = await hockeyMatchService.confirmRoster(
-    matchId,
-    matchTeamId,
-    teamPlayerIds,
-    state.goalieId || undefined,
-  );
-  const matchTeam = confirmed.matchTeams.find((item) => item.id === matchTeamId);
-  const goalieActive = matchTeam?.activePlayers.find((player) => player.teamPlayerId === state.goalieId);
-  // Skip an unchanged goalie: on a finished match every save recalculates statistics.
-  if (goalieActive && matchTeam?.activeGoalieMatchPlayerId !== goalieActive.id) {
-    return hockeyMatchService.setActiveGoalie(matchId, matchTeamId, goalieActive.id);
-  }
-  return confirmed;
+  return { matchTeamId, teamPlayerIds, goalieTeamPlayerId: state.goalieId || undefined };
 };
 
 function EditActiveRosterDialog({
@@ -638,7 +626,7 @@ function EditActiveRosterDialog({
   );
 
   /** Fills one side from the team's previous lineup, keeping players who already have events. */
-  const copyLineup = (side: 'home' | 'away', lineup: PreviousLineup): number => {
+  const copyLineup = (side: 'home' | 'away', lineup: PreviousLineup): string[] => {
     const byPlayerId = new Map((side === 'home' ? homePlayers : awayPlayers).map((player) => [player.playerId, player]));
     const goalie = lineup.goaliePlayerId ? byPlayerId.get(lineup.goaliePlayerId) : undefined;
     updateTeamState(side, (prev) => {
@@ -655,7 +643,7 @@ function EditActiveRosterDialog({
       players.delete(goalieId);
       return { players, goalieId };
     });
-    return lineup.players.filter((entry) => !byPlayerId.has(entry.playerId)).length;
+    return lineup.players.filter((entry) => !byPlayerId.has(entry.playerId)).map((entry) => entry.playerId);
   };
 
   const addLoanGoalkeeper = useCallback(
@@ -756,8 +744,11 @@ function EditActiveRosterDialog({
     try {
       setSaving(true);
       onError(null);
-      await confirmTeamRoster(match.id, homeMatchTeam.id, homeState);
-      const updated = await confirmTeamRoster(match.id, awayMatchTeam.id, awayState);
+      // One request for both sides, so a rejected side does not leave the other one saved.
+      const updated = await hockeyMatchService.confirmRosters(match.id, [
+        toRosterSide(homeMatchTeam.id, homeState),
+        toRosterSide(awayMatchTeam.id, awayState),
+      ]);
       onSaved(updated);
       onClose();
     } catch (error) {

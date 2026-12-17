@@ -138,6 +138,20 @@ export const hockeyMatchService = {
       },
     ),
 
+  /** Confirms both sides at once: if either is rejected, neither changes. */
+  confirmRosters: (
+    matchId: string,
+    sides: Array<{ matchTeamId: string; teamPlayerIds: string[]; goalieTeamPlayerId?: string }>,
+  ): Promise<HockeyMatchDto> =>
+    hockeyRequest<HockeyMatchDto>(
+      `/HockeyMatch/${matchId}/rosters/confirm`,
+      'Failed to confirm rosters',
+      {
+        method: 'POST',
+        ...jsonBody({ sides, source: 'CopiedFromTeamRoster' }),
+      },
+    ),
+
   setActiveGoalie: (
     matchId: string,
     matchTeamId: string,

@@ -374,7 +374,7 @@ const EditActiveRosterDialog = ({
   );
 
   /** Fills one side from the team's previous lineup, keeping sent-off players and players with events. */
-  const copyLineup = (side: 'home' | 'away', lineup: PreviousLineup): number => {
+  const copyLineup = (side: 'home' | 'away', lineup: PreviousLineup): string[] => {
     const previous = new Map(lineup.players.map((entry) => [entry.playerId, entry]));
     const roster = new Set((side === 'home' ? homePlayers : awayPlayers).map((player) => player.id));
     updateTeamState(side, (prev) => {
@@ -390,7 +390,7 @@ const EditActiveRosterDialog = ({
       }
       return next;
     });
-    return lineup.players.filter((entry) => !roster.has(entry.playerId)).length;
+    return lineup.players.filter((entry) => !roster.has(entry.playerId)).map((entry) => entry.playerId);
   };
 
   const toggleSelected = useCallback((side: 'home' | 'away', playerId: string): void => {

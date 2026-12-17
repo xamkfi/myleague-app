@@ -114,13 +114,14 @@ export const clubAdminService = {
     matchId: string,
     teamId: string,
     teamPlayerIds: string[],
+    goalieTeamPlayerId?: string,
   ): Promise<HockeyMatchDto> => {
     const response = await authFetch(
       `${BASE_URL}/hockey/matches/${matchId}/teams/${teamId}/roster`,
       {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ teamPlayerIds }),
+        body: JSON.stringify({ teamPlayerIds, goalieTeamPlayerId }),
       },
     );
     return parseResponse<HockeyMatchDto>(response, 'Failed to announce match roster');

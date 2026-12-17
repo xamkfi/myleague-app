@@ -4,6 +4,7 @@ import './ErrorPopup.scss'
 import CancelSVG from '../../assets/basicIcons/cancel.svg'
 import CloseSVG from '../../assets/basicIcons/close.svg'
 import type { ParsedError } from '../../types/common/errorTypes'
+import { translateApiMessage } from '../../utils/apiErrorMessages'
 
 interface ErrorPopupProps {
    message: string | null,
@@ -86,8 +87,12 @@ function ErrorPopup({message}: ErrorPopupProps) {
          return
       }
 
-      setErrorTitle(parsed.title || t('common.error'))
-      setErrors(parsed.errors)
+      // API messages arrive in English and sometimes repeat the title with the exception type in front.
+      const title = parsed.title ? translateApiMessage(parsed.title, t) : t('common.error')
+      const details = [...new Set(parsed.errors.map((error) => translateApiMessage(error, t)))]
+         .filter((error) => error !== title)
+      setErrorTitle(title)
+      setErrors(details)
       setIsShown(true)
    }, [message, t])
 

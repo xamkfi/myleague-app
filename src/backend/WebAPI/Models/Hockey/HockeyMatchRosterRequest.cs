@@ -43,6 +43,28 @@ public class ConfirmHockeyMatchRosterRequest
 }
 
 /// <summary>
+/// Request body for confirming several match-side rosters in one save.
+/// </summary>
+public class ConfirmHockeyMatchRostersRequest
+{
+    /// <summary>
+    /// The match sides to confirm.
+    /// </summary>
+    [Required]
+    public List<ConfirmHockeyMatchRosterRequest> Sides { get; set; } = new();
+
+    /// <summary>
+    /// Confirmed By User Id.
+    /// </summary>
+    public Guid? ConfirmedByUserId { get; set; }
+
+    /// <summary>
+    /// Source.
+    /// </summary>
+    public HockeyPlayerSelectionSource Source { get; set; } = HockeyPlayerSelectionSource.Manual;
+}
+
+/// <summary>
 /// Request body for a club admin announcing a hockey match-day roster.
 /// </summary>
 public class AnnounceHockeyMatchRosterRequest
@@ -52,6 +74,11 @@ public class AnnounceHockeyMatchRosterRequest
     /// </summary>
     [Required]
     public List<Guid> TeamPlayerIds { get; set; } = new();
+
+    /// <summary>
+    /// The team player who keeps goal in this match. Any dressed player is allowed. Optional.
+    /// </summary>
+    public Guid? GoalieTeamPlayerId { get; set; }
 }
 
 /// <summary>

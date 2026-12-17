@@ -501,7 +501,8 @@ public class ClubAdminController : BaseApiController
                 matchId,
                 matchTeam.Id,
                 request.TeamPlayerIds ?? new List<Guid>(),
-                confirmedByUserId),
+                confirmedByUserId,
+                GoalieTeamPlayerId: request.GoalieTeamPlayerId),
             cancellationToken);
 
         return HandleResult(result, "Match roster announced successfully", "Failed to announce match roster");

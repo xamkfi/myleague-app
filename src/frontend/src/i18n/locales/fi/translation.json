@@ -1,10 +1,36 @@
 {
+  "apiErrors": {
+    "goalieRequired": "Kokoonpanossa pitää olla vähintään yksi maalivahti.",
+    "tooManyGoalies": "Kokoonpanossa voi olla enintään {{max}} maalivahtia.",
+    "tooFewPlayers": "Kokoonpanossa pitää olla vähintään {{min}} pelaajaa.",
+    "tooManyPlayers": "Kokoonpanossa voi olla enintään {{max}} pelaajaa.",
+    "duplicateJersey": "Pelinumero {{number}} on usealla pelaajalla.",
+    "emptyRoster": "Tyhjää kokoonpanoa ei voi tallentaa.",
+    "playerNotActive": "Pelaaja ei ole aktiivisena joukkueen rosterissa.",
+    "playerAlreadyInRoster": "Pelaaja on jo ottelun kokoonpanossa.",
+    "goalieNotDressed": "Maalivahdin pitää olla ottelun kokoonpanossa.",
+    "loanNotAllowed": "Sarjan säännöt eivät salli lainapelaajia.",
+    "playoffDraw": "Pudotuspeliottelu ei voi päättyä tasan.",
+    "overtimeOneGoal": "Jatkoajalla tai rangaistuslaukauksilla ratkennut ottelu päättyy yhden maalin erolla.",
+    "teamsMissing": "Molemmat joukkueet pitää asettaa ennen tuloksen syöttämistä.",
+    "resultHasEvents": "Ottelussa on jo tapahtumia. Kirjaa loput tapahtumina tai poista tapahtumat ensin.",
+    "resultWithoutEvents": "Tulos syötettiin ilman tapahtumia. Avaa ottelu uudelleen, jos haluat kirjata maalit.",
+    "revertScore": "Vain 0–0-tilanteessa olevan ottelun voi palauttaa aloittamattomaksi.",
+    "revertEvents": "Ottelua, jossa on tapahtumia, ei voi palauttaa aloittamattomaksi. Poista tapahtumat ensin.",
+    "decidingGoalScore": "Ilman ratkaisumaalia tuloksen pitää olla tasan. Korjaa maalit ensin.",
+    "laterPeriodEvents": "Poista myöhempien erien tapahtumat ennen ratkaisutavan muuttamista.",
+    "notStarted": "Ottelua ei ole aloitettu.",
+    "officialAssigned": "Toimitsija on jo lisätty otteluun.",
+    "tournamentHasMatches": "Turnauksessa on otteluita. Poista ne ensin.",
+    "teamNotInMatch": "Joukkue ei pelaa tässä ottelussa."
+  },
   "copyLineup": {
     "button": "Kopioi edellinen kokoonpano",
     "none": "Joukkueelta ei löytynyt aiempaa kokoonpanoa.",
     "copied": "Kopioitu ottelusta {{date}}. Tarkista ja tallenna.",
-    "missing_one": "{{count}} pelaaja ei ole tämän sarjan joukkueessa, joten häntä ei kopioitu.",
-    "missing_other": "{{count}} pelaajaa ei ole tämän sarjan joukkueessa, joten heitä ei kopioitu.",
+    "missing_one": "Ei kopioitu, koska ei ole tämän sarjan joukkueessa: {{names}}.",
+    "missing_other": "Ei kopioitu, koska eivät ole tämän sarjan joukkueessa ({{count}}): {{names}}.",
+    "unknownPlayer": "tuntematon pelaaja",
     "failed": "Edellisen kokoonpanon haku epäonnistui."
   },
   "matchTimer": {
