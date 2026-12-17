@@ -29,6 +29,11 @@ function positionRank(position: string): number {
   return index === -1 ? POSITION_ORDER.length : index;
 }
 
+/** The goalie for this match can be a player whose roster position is something else. */
+function matchPosition(player: HockeyMatchActivePlayerDto): string {
+  return player.isGoalie ? 'Goalie' : player.position;
+}
+
 function HockeyMatchLineups({
   match,
   homeName,
@@ -49,7 +54,7 @@ function HockeyMatchLineups({
     }
     const career = teams.find((team) => team.id === side.teamId);
     const players = [...side.activePlayers].sort((a, b) => {
-      const rank = positionRank(a.position) - positionRank(b.position);
+      const rank = positionRank(matchPosition(a)) - positionRank(matchPosition(b));
       if (rank !== 0) {
         return rank;
       }
@@ -92,7 +97,7 @@ function HockeyMatchLineups({
                     )}
                   </div>
                   <div className="lineup-col-pos">
-                    {t(`hockey.positions.${player.position}`, player.position)}
+                    {t(`hockey.positions.${matchPosition(player)}`, matchPosition(player))}
                   </div>
                 </div>
               );
